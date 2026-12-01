@@ -317,52 +317,54 @@ export function ExperimentCard({
       </div>
 
       {/* フッター：謝礼 & 参加ボタン */}
-      <div className="pt-4 border-t mt-4 flex items-center justify-between gap-2">
-        <div className="min-w-0">
+      <div className="pt-4 border-t mt-4 flex items-end justify-between gap-2.5">
+        <div className="min-w-0 flex-1">
           <span className="text-[10px] text-muted-foreground block">謝礼</span>
-          <p className="font-bold text-foreground text-xs sm:text-sm truncate">
+          <p className="font-bold text-foreground text-xs sm:text-sm break-words whitespace-pre-wrap leading-snug">
             {expAny.reward || (expAny.rewardAmount ? formatYen(expAny.rewardAmount) : '謝礼あり')}
           </p>
         </div>
 
-        {isCompleted ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onOpen(experiment)}
-            className="h-8 text-xs font-semibold gap-1 text-muted-foreground bg-muted/40 border-border hover:bg-muted"
-          >
-            <Check className="size-3.5" />
-            <span>{isOnline && !isLongTerm ? '提出済み' : '参加済み'}</span>
-          </Button>
-        ) : isApplied ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => onOpen(experiment)}
-            className="h-8 text-xs font-bold gap-1 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
-          >
-            <CheckCircle2 className="size-3.5" />
-            <span>{isLongTerm ? '参加中' : '応募済み'}</span>
-          </Button>
-        ) : isProfileMismatched ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onOpen(experiment)}
-            className="h-8 text-xs font-medium text-muted-foreground border-dashed hover:border-foreground/40"
-          >
-            <span>理由を確認</span>
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            onClick={() => onOpen(experiment)}
-            className="h-8 text-xs font-bold bg-primary text-primary-foreground shadow-xs"
-          >
-            <span>{isJa ? '詳細・参加' : 'Details'}</span>
-          </Button>
-        )}
+        <div className="shrink-0">
+          {isCompleted ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onOpen(experiment)}
+              className="h-8 text-xs font-semibold gap-1 text-muted-foreground bg-muted/40 border-border hover:bg-muted"
+            >
+              <Check className="size-3.5" />
+              <span>{isOnline && !isLongTerm ? '提出済み' : '参加済み'}</span>
+            </Button>
+          ) : isApplied ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => onOpen(experiment)}
+              className="h-8 text-xs font-bold gap-1 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
+            >
+              <CheckCircle2 className="size-3.5" />
+              <span>{isLongTerm ? '参加中' : '応募済み'}</span>
+            </Button>
+          ) : isProfileMismatched ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onOpen(experiment)}
+              className="h-8 text-xs font-medium text-muted-foreground border-dashed hover:border-foreground/40"
+            >
+              <span>理由を確認</span>
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => onOpen(experiment)}
+              className="h-8 text-xs font-bold bg-primary text-primary-foreground shadow-xs"
+            >
+              <span>{isJa ? '詳細・参加' : 'Details'}</span>
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   )

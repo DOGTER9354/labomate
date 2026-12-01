@@ -503,7 +503,6 @@ export function ExperimentDialog({
 
   const hasInPersonBooking = userBookedSlots.length > 0 && !isOnline
 
-  // ★ 参加者限定アクセス案内（Discord等）をアンロックする条件：すでに応募確定済み（または完了済み）
   const isConfirmedParticipant =
     allUserAppsForThisExp.length > 0 ||
     Boolean(bookedSlotId)
@@ -742,6 +741,18 @@ export function ExperimentDialog({
   const rewardType = expAny.rewardType || expAny.reward_type || (expAny.reward?.includes('¥') ? '現金' : '謝礼あり')
   const rawAmount = typeof expAny.rewardAmount === 'number' ? expAny.rewardAmount : (Number(expAny.reward_amount) || 0)
 
+  const isNoReward =
+    (isOnline && !isLongTerm) ||
+    rewardType === '謝礼なし' ||
+    rewardType.includes('謝礼なし')
+
+  const isStandardReward =
+    isNoReward ||
+    rewardType.includes('Amazon') ||
+    rewardType.includes('現金')
+
+  const isCustomOnlyReward = !isStandardReward && rawAmount === 0
+
   const typeDisplay =
     isOnline && !isLongTerm
       ? '学内協力（謝礼なし）'
@@ -754,7 +765,7 @@ export function ExperimentDialog({
       : rewardType || 'その他'
 
   let valueDisplay = ''
-  if ((isOnline && !isLongTerm) || rewardType === '謝礼なし' || rewardType.includes('謝礼なし')) {
+  if (isNoReward) {
     valueDisplay = 'なし (0円)'
   } else if (rawAmount > 0) {
     valueDisplay = `¥${rawAmount.toLocaleString()}`
@@ -907,29 +918,43 @@ export function ExperimentDialog({
 
             {/* 謝礼・所要時間・期間頻度インフォ */}
             <div className="grid grid-cols-2 gap-2.5 p-3.5 rounded-xl bg-muted/30 border text-xs">
-              <div className="p-2.5 rounded-lg bg-card/70 border border-border/50 space-y-1">
-                <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
-                  {isOnline && !isLongTerm ? (
-                    <HeartHandshake className="size-3.5 text-primary" />
-                  ) : (
-                    <Gift className="size-3.5 text-rose-500" />
-                  )}
-                  <span>謝礼内容（種別）</span>
-                </span>
-                <p className="font-bold text-foreground text-sm truncate" title={typeDisplay}>
-                  {typeDisplay}
-                </p>
-              </div>
+              {isCustomOnlyReward ? (
+                <div className="col-span-2 p-2.5 rounded-lg bg-card/70 border border-border/50 space-y-1">
+                  <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
+                    <Gift className="size-3.5 text-rose-500 shrink-0" />
+                    <span>謝礼内容・条件</span>
+                  </span>
+                  <p className="font-bold text-foreground text-xs sm:text-sm break-words whitespace-pre-wrap leading-relaxed">
+                    {typeDisplay}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="p-2.5 rounded-lg bg-card/70 border border-border/50 space-y-1">
+                    <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
+                      {isOnline && !isLongTerm ? (
+                        <HeartHandshake className="size-3.5 text-primary shrink-0" />
+                      ) : (
+                        <Gift className="size-3.5 text-rose-500 shrink-0" />
+                      )}
+                      <span>謝礼内容（種別）</span>
+                    </span>
+                    <p className="font-bold text-foreground text-xs sm:text-sm break-words whitespace-pre-wrap leading-snug">
+                      {typeDisplay}
+                    </p>
+                  </div>
 
-              <div className="p-2.5 rounded-lg bg-card/70 border border-border/50 space-y-1">
-                <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
-                  <CircleDollarSign className="size-3.5 text-emerald-500" />
-                  <span>謝礼金額 / 条件</span>
-                </span>
-                <p className="font-bold text-emerald-600 dark:text-emerald-400 text-sm truncate" title={valueDisplay}>
-                  {valueDisplay}
-                </p>
-              </div>
+                  <div className="p-2.5 rounded-lg bg-card/70 border border-border/50 space-y-1">
+                    <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
+                      <CircleDollarSign className="size-3.5 text-emerald-500 shrink-0" />
+                      <span>謝礼金額 / 条件</span>
+                    </span>
+                    <p className="font-bold text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm break-words whitespace-pre-wrap leading-snug">
+                      {valueDisplay}
+                    </p>
+                  </div>
+                </>
+              )}
 
               <div className="p-2.5 rounded-lg bg-card/70 border border-border/50 space-y-1">
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
@@ -944,7 +969,7 @@ export function ExperimentDialog({
                   <MapPin className="size-3.5 text-muted-foreground" />
                   <span>実施形式 / 場所</span>
                 </span>
-                <p className="font-bold text-foreground text-xs truncate" title={experiment.location || 'オンライン'}>
+                <p className="font-bold text-foreground text-xs break-words whitespace-pre-wrap leading-snug">
                   {isOnline
                     ? isLongTerm
                       ? 'オンライン（継続実験）'
@@ -953,16 +978,16 @@ export function ExperimentDialog({
                 </p>
               </div>
 
-              {/* ★ 継続実験の場合：実験期間と参加頻度を表示 */}
+              {/* 継続実験の場合：実験期間と参加頻度を表示 */}
               {isLongTerm && (
                 <div className="col-span-2 p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/25 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[11px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5 font-bold">
                       <CalendarRange className="size-3.5 shrink-0" />
                       <span>実験期間: {durationSpan || '継続実施'}</span>
                     </span>
                     {participationFrequency && (
-                      <span className="text-[11px] text-foreground font-semibold truncate">
+                      <span className="text-[11px] text-foreground font-semibold">
                         頻度目安: {participationFrequency}
                       </span>
                     )}
@@ -990,7 +1015,7 @@ export function ExperimentDialog({
               )}
             </div>
 
-            {/* ★ 継続実験の参加者限定アクセス案内（DiscordサーバーURL等） */}
+            {/* 継続実験の参加者限定アクセス案内（DiscordサーバーURL等） */}
             {isLongTerm && participantGuide && (
               isConfirmedParticipant ? (
                 <div className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 space-y-2 text-xs animate-in fade-in">
@@ -1004,7 +1029,7 @@ export function ExperimentDialog({
                       size="sm"
                       variant="outline"
                       onClick={handleCopyGuide}
-                      className="h-7 px-2 text-[11px] font-bold gap-1 bg-background"
+                      className="h-7 px-2 text-[11px] font-bold gap-1 bg-background shrink-0"
                     >
                       {copiedGuide ? (
                         <>
@@ -1310,7 +1335,6 @@ export function ExperimentDialog({
 
             {isOnline ? (
               isLongTerm ? (
-                /* ★ オンライン × 継続実験用パネル */
                 <div className="space-y-3 p-4 rounded-xl border border-indigo-500/30 bg-indigo-500/5">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
@@ -1350,7 +1374,6 @@ export function ExperimentDialog({
                   )}
                 </div>
               ) : (
-                /* 単発オンラインアンケート用パネル */
                 <div className="space-y-3.5 p-4 rounded-xl border bg-card/70">
                   <div className="flex items-center justify-between border-b pb-2.5 gap-2">
                     <div className="space-y-0.5">
