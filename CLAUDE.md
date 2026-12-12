@@ -18,7 +18,9 @@ Use pnpm (pinned via `packageManager`).
 
 There is no lint script and no test suite.
 
-Env vars (`.env.local`): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are required. `DISCORD_INQUIRY_WEBHOOK_URL` is used by `/api/contact`. `RESEND_API_KEY` is optional; without it, `/api/academic/send-code` stores the code but sends no email.
+Env vars (`.env.local`): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are required. `DISCORD_INQUIRY_WEBHOOK_URL` is used by `/api/contact`.
+
+Academic email verification (`/api/academic/*`) is server-side only and needs: `SUPABASE_SERVICE_ROLE_KEY` (never prefix with `NEXT_PUBLIC_`), plus a mail provider chosen by `MAIL_PROVIDER` (`smtp` = Gmail etc. via `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASSWORD`, or `resend` = `RESEND_API_KEY`) and `MAIL_FROM`. In production, with no mail provider configured the API refuses to issue codes (503); the code is only returned as `devCode` when `NODE_ENV !== 'production'`.
 
 ## Architecture
 
@@ -37,4 +39,4 @@ Large dialog components hold most of the feature logic. Read them before changin
 
 **Global providers** (`app/layout.tsx`): Theme → FontSize → Auth → Language. `useAuth()` wraps Supabase auth sessions; login is Google OAuth, and `/auth/callback` simply redirects to `/`. `useLanguage()` provides `t(key)` from the `translations` map in `lib/language-context.tsx` (ja/en). Many strings are still hardcoded in Japanese rather than routed through `t`.
 
-**Academic verification:** `lib/academic-auth.ts` classifies emails (`keio.jp` → Keio; `*.ac.jp` / `*.ed.jp` → other academic). A separate 6-digit email-code flow (`/api/academic/*`) verifies a secondary academic address. Keio-only experiments are gated by `keio-guard-dialog.tsx`, and login-required actions by `auth-guard-dialog.tsx`.
+**Academic verification:** `lib/academic-auth.ts` classifies emails (`keio.jp` → Keio; `*.ac.jp` / `*.ed.jp` → other academic). A separate 6-digit email-code flow (`/api/academic/send-code`, `verify-code`, `unlink`) verifies a secondary academic address. The routes authenticate the caller from the `Authorization: Bearer <access_token>` header (never trust a client-sent `userId`), store only an HMAC of the code, limit attempts, and are the only writers of `user_profiles.is_academic_verified` / `academic_email` / `academic_institution` (via the service-role client in `lib/supabase-admin.ts`). One academic email can verify only one account. Keio-only experiments are gated by `keio-guard-dialog.tsx`, and login-required actions by `auth-guard-dialog.tsx`.

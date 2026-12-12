@@ -38,6 +38,14 @@ export function KeioGuardDialog({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [devHint, setDevHint] = useState<string | null>(null)
 
+  // API 呼び出し用：ログイン中セッションのアクセストークン（サーバー側で本人確認に使う）
+  const getAuthHeaders = async (): Promise<Record<string, string>> => {
+    const { data } = await supabase.auth.getSession()
+    const token = data.session?.access_token
+    if (!token) throw new Error('ログインセッションが見つかりません。ログインし直してください。')
+    return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+  }
+
   // ステップ1: 認証コード送信
   const handleSendCode = async () => {
     setErrorMsg(null)
@@ -58,8 +66,8 @@ export function KeioGuardDialog({
     try {
       const res = await fetch('/api/academic/send-code', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), userId }),
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ email: email.trim() }),
       })
 
       const data = await res.json()
@@ -79,7 +87,7 @@ export function KeioGuardDialog({
     }
   }
 
-  // ステップ2: コード照合 & 本人クライアントで DB 更新
+  // ステップ2: コード照合（バッジの付与はサーバー側で行う）
   const handleVerifyCode = async () => {
     setErrorMsg(null)
 
@@ -96,11 +104,11 @@ export function KeioGuardDialog({
     setLoading(true)
 
     try {
-      // 1. サーバーでコード検証
+      // サーバーでコード検証 ＆ バッジ付与（user_profiles の更新もサーバーが行う）
       const res = await fetch('/api/academic/verify-code', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: code.trim(), userId }),
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ code: code.trim() }),
       })
 
       const data = await res.json()
@@ -108,23 +116,7 @@ export function KeioGuardDialog({
         throw new Error(data.error || '認証に失敗しました。')
       }
 
-      // 2. ログイン中のクライアントから user_profiles を upsert
-      const { error: dbError } = await supabase
-        .from('user_profiles')
-        .upsert({
-          id: userId,
-          email: currentEmail,
-          is_academic_verified: true,
-          academic_email: data.academicEmail,
-          academic_institution: data.institutionName,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'id' })
-
-      if (dbError) {
-        console.error('upsert user_profiles error:', dbError)
-      }
-
-      // 3. ローカルストレージにもバックアップ保存
+      // ローカルストレージにも表示用のキャッシュを保存
       try {
         localStorage.setItem(`academic_verified_${userId}`, JSON.stringify({
           isVerified: true,

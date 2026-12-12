@@ -54,6 +54,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog'
 import { useLanguage } from '@/lib/language-context'
 import { useTheme } from '@/lib/theme-context'
@@ -152,6 +153,7 @@ export default function ProfilePage() {
   const [academicEmail, setAcademicEmail] = useState<string | null>(null)
   const [institutionName, setInstitutionName] = useState<string>('未認証')
   const [isUnlinking, setIsUnlinking] = useState(false)
+  const [unlinkConfirmOpen, setUnlinkConfirmOpen] = useState(false)
 
   // プロフィール情報
   const [profile, setProfile] = useState<ProfileData>({
@@ -437,28 +439,23 @@ export default function ProfilePage() {
 
   const handleUnlinkAcademic = async () => {
     if (!user) return
-    const confirmed = window.confirm(
-      isJa
-        ? '大学所属の認証を解除しますか？\n解除すると学内限定の実験や調査への参加ができなくなります。'
-        : 'Are you sure you want to remove academic verification?'
-    )
-    if (!confirmed) return
-
     setIsUnlinking(true)
     try {
       localStorage.removeItem(`academic_verified_${user.id}`)
 
-      const { error } = await supabase
-        .from('user_profiles')
-        .update({
-          is_academic_verified: false,
-          academic_email: null,
-          academic_institution: null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', user.id)
+      // バッジ関連の列はブラウザから書き換えられないため、サーバー経由で解除する
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (!token) throw new Error(isJa ? 'ログインセッションが見つかりません。' : 'No active session.')
 
-      if (error) throw error
+      const res = await fetch('/api/academic/unlink', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body.error || (isJa ? '解除に失敗しました。' : 'Failed to unlink.'))
+      }
 
       setIsAcademicVerified(false)
       setAcademicEmail(null)
@@ -470,6 +467,7 @@ export default function ProfilePage() {
       alert(err.message || '解除に失敗しました。')
     } finally {
       setIsUnlinking(false)
+      setUnlinkConfirmOpen(false)
     }
   }
 
@@ -847,7 +845,7 @@ export default function ProfilePage() {
                         size="sm"
                         variant="ghost"
                         disabled={isUnlinking}
-                        onClick={handleUnlinkAcademic}
+                        onClick={() => setUnlinkConfirmOpen(true)}
                         className="h-7 px-2 text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1"
                         title="認証を解除する"
                       >
@@ -1741,6 +1739,27 @@ export default function ProfilePage() {
         onOpenChange={setAuthGuardOpen}
         feature="general"
       />
+
+      <Dialog open={unlinkConfirmOpen} onOpenChange={(o) => { if (!isUnlinking) setUnlinkConfirmOpen(o) }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{isJa ? '本当に解除しますか？' : 'Remove verification?'}</DialogTitle>
+            <DialogDescription>
+              {isJa
+                ? '大学認証を解除すると、認証バッジが外れ、学内限定の実験や調査に参加できなくなります。再度認証すれば元に戻せます。'
+                : 'Your verification badge will be removed and you will lose access to campus-only studies. You can verify again later.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={isUnlinking} onClick={() => setUnlinkConfirmOpen(false)}>
+              {isJa ? 'キャンセル' : 'Cancel'}
+            </Button>
+            <Button variant="destructive" disabled={isUnlinking} onClick={handleUnlinkAcademic}>
+              {isUnlinking ? (isJa ? '解除中…' : 'Removing…') : (isJa ? '解除する' : 'Remove')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <KeioGuardDialog
         open={keioDialogOpen}

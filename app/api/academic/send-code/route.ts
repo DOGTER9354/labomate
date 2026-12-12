@@ -1,12 +1,26 @@
 import { NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { randomInt } from 'node:crypto'
+import { getAdminClient, AdminConfigError } from '@/lib/supabase-admin'
+import {
+  CODE_TTL_MS,
+  RESEND_INTERVAL_MS,
+  getAuthenticatedUser,
+  hashCode,
+  isMailConfigured,
+  normalizeAcademicEmail,
+  sendAcademicCodeMail,
+} from '@/lib/academic-server'
 
 export async function POST(request: Request) {
   try {
-    const { email, userId } = await request.json()
+    const user = await getAuthenticatedUser(request)
+    if (!user) {
+      return NextResponse.json({ error: 'ログインが必要です。ログインし直してください。' }, { status: 401 })
+    }
 
-    if (!email || !userId) {
-      return NextResponse.json({ error: 'メールアドレスとユーザーIDは必須です。' }, { status: 400 })
+    const { email } = await request.json()
+    if (!email) {
+      return NextResponse.json({ error: 'メールアドレスは必須です。' }, { status: 400 })
     }
 
     const cleanEmail = String(email).trim().toLowerCase()
@@ -24,72 +38,81 @@ export async function POST(request: Request) {
       )
     }
 
-    // 6桁の数字コードを生成
-    const code = Math.floor(100000 + Math.random() * 900000).toString()
-    // 有効期限: 15分後
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
+    const isProduction = process.env.NODE_ENV === 'production'
+    const mailReady = isMailConfigured()
 
-    // 既存の古いコードを無効化（削除）して新規保存
-    await supabase.from('academic_verification_codes').delete().eq('user_id', userId)
+    // 本番でメール送信が未設定なら、コードを発行しない（画面にコードを出して通すことは絶対にしない）
+    if (!mailReady && isProduction) {
+      console.error('send-code: メール送信が未設定のため、認証コードを発行できません。')
+      return NextResponse.json(
+        { error: '現在メール認証をご利用いただけません。しばらくしてからお試しください。' },
+        { status: 503 }
+      )
+    }
 
-    const { error: insertError } = await supabase.from('academic_verification_codes').insert({
-      user_id: userId,
+    const admin = getAdminClient()
+
+    // 再送は60秒に1回まで（有効期限から発行時刻を逆算）
+    const { data: existing } = await admin
+      .from('academic_verification_codes')
+      .select('expires_at')
+      .eq('user_id', user.id)
+      .maybeSingle()
+    if (existing?.expires_at) {
+      const sentAt = new Date(existing.expires_at).getTime() - CODE_TTL_MS
+      const waitMs = RESEND_INTERVAL_MS - (Date.now() - sentAt)
+      if (waitMs > 0) {
+        return NextResponse.json(
+          { error: `再送信は少し時間をおいてからお試しください（あと${Math.ceil(waitMs / 1000)}秒）。` },
+          { status: 429 }
+        )
+      }
+    }
+
+    // 6桁のコードを暗号論的乱数で生成し、ハッシュで保存
+    const code = String(randomInt(100000, 1000000))
+    const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString()
+
+    await admin.from('academic_verification_codes').delete().eq('user_id', user.id)
+    const { error: insertError } = await admin.from('academic_verification_codes').insert({
+      user_id: user.id,
       email: cleanEmail,
-      code,
+      code: hashCode(code, user.id),
       institution_name: institutionName,
       expires_at: expiresAt,
+      attempts: 0,
     })
-
     if (insertError) {
       console.error('Failed to store code:', insertError)
       return NextResponse.json({ error: '認証コードの発行に失敗しました。' }, { status: 500 })
     }
 
-    // 本番メール送信（RESEND_API_KEY がある場合は送信）
-    const resendApiKey = process.env.RESEND_API_KEY
-    if (resendApiKey) {
+    if (mailReady) {
       try {
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${resendApiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: 'CoLabo 認証事務局 <onboarding@resend.dev>', // 独自ドメイン取得後は auth@colabo.app 等に変更
-            to: cleanEmail,
-            subject: `【CoLabo】大学所属の確認コード: ${code}`,
-            html: `
-              <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 24px; border: 1px solid #eaeaea; rounded: 12px;">
-                <h2 style="color: #111; margin-bottom: 8px;">大学・研究機関 所属確認</h2>
-                <p style="color: #555; font-size: 14px; line-height: 1.5;">
-                  CoLabo をご利用いただきありがとうございます。<br />
-                  以下の6桁の認証コードを入力して、${institutionName}の所属認証を完了してください。
-                </p>
-                <div style="margin: 24px 0; padding: 16px; background-color: #f4f4f5; text-align: center; border-radius: 8px;">
-                  <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #000;">${code}</span>
-                </div>
-                <p style="color: #888; font-size: 12px; margin-top: 24px;">
-                  ※このコードの有効期限は15分間です。<br />
-                  ※心当たりのない場合は、このメールを破棄してください。
-                </p>
-              </div>
-            `,
-          }),
-        })
+        await sendAcademicCodeMail(cleanEmail, code, institutionName)
       } catch (mailErr) {
-        console.error('Failed to send mail via Resend:', mailErr)
+        console.error('Failed to send academic code mail:', mailErr)
+        await admin.from('academic_verification_codes').delete().eq('user_id', user.id)
+        return NextResponse.json(
+          { error: '認証メールの送信に失敗しました。メールアドレスを確認して、もう一度お試しください。' },
+          { status: 502 }
+        )
       }
     }
 
-    // 開発・テスト用のヒント（Resend未設定時やローカル開発ですぐ試せるように返却）
     return NextResponse.json({
       success: true,
       institutionName,
-      devCode: process.env.NODE_ENV !== 'production' || !resendApiKey ? code : undefined,
+      // ローカル開発のときだけ返す（本番では絶対に返さない）
+      // テスト用コードは「開発環境かつメール送信が未設定」のときだけ返す（実際にメールを送った場合は返さない）
+      devCode: !isProduction && !mailReady ? code : undefined,
     })
   } catch (error: any) {
+    if (error instanceof AdminConfigError) {
+      console.error('send-code config error:', error.message)
+      return NextResponse.json({ error: '現在メール認証をご利用いただけません。' }, { status: 503 })
+    }
     console.error('send-code error:', error)
-    return NextResponse.json({ error: error.message || '内部エラーが発生しました。' }, { status: 500 })
+    return NextResponse.json({ error: '内部エラーが発生しました。' }, { status: 500 })
   }
 }
