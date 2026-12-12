@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import {
   Plus,
@@ -25,6 +25,11 @@ import { CreateExperimentDialog } from '@/components/labomate/create-experiment-
 import { useAuth } from '@/lib/auth-context'
 import { AuthGuardDialog } from '@/components/labomate/auth-guard-dialog'
 import { RosterDialog } from '@/components/labomate/roster-dialog'
+import {
+  RecruiterCalendar,
+  buildRecruiterEvents,
+  type RecruiterCalendarApplication,
+} from '@/components/labomate/recruiter-calendar'
 
 export default function ManagePage() {
   const { language } = useLanguage()
@@ -45,6 +50,9 @@ export default function ManagePage() {
   // 名簿確認ダイアログ用ステート
   const [rosterExp, setRosterExp] = useState<any | null>(null)
   const [rosterOpen, setRosterOpen] = useState(false)
+
+  // 募集カレンダー用：自分の募集に入っている応募（個人情報を含まない最小項目のみ）
+  const [calendarApps, setCalendarApps] = useState<RecruiterCalendarApplication[]>([])
 
   // 募集作成ボタン押下時のガード処理
   const handleOpenCreateModal = () => {
@@ -97,6 +105,41 @@ export default function ManagePage() {
       fetchMyExperiments()
     }
   }, [authLoading, fetchMyExperiments])
+
+  const fetchCalendarApps = useCallback(async () => {
+    const ids = myExperiments.map((e) => e.id)
+    if (ids.length === 0) {
+      setCalendarApps([])
+      return
+    }
+    try {
+      const { data, error } = await supabase
+        .from('applications')
+        .select('experiment_id, slot_id, slot_time, format, status, applied_at')
+        .in('experiment_id', ids)
+      if (error) throw error
+      setCalendarApps((data as RecruiterCalendarApplication[]) || [])
+    } catch (e) {
+      console.error('Fetch calendar applications error:', e)
+      setCalendarApps([])
+    }
+  }, [myExperiments])
+
+  useEffect(() => {
+    fetchCalendarApps()
+  }, [fetchCalendarApps])
+
+  const calendarEvents = useMemo(
+    () =>
+      buildRecruiterEvents(myExperiments, calendarApps, {
+        deadline: isJa ? '募集締切日' : 'Closing date',
+        applicants: (count, capacity) =>
+          isJa
+            ? `応募 ${count}${capacity ? `/${capacity}` : ''}名`
+            : `${count}${capacity ? `/${capacity}` : ''} applicant${count === 1 ? '' : 's'}`,
+      }),
+    [myExperiments, calendarApps, isJa]
+  )
 
   // 削除・取り下げ実行処理
   const handleConfirmDelete = async () => {
@@ -183,6 +226,17 @@ export default function ManagePage() {
             <span>{isJa ? '＋ 新しい実験を募集する' : 'Launch New Study'}</span>
           </Button>
         </section>
+
+        {/* 募集カレンダー（募集が1件以上ある場合のみ・初期は折りたたみ） */}
+        {user && myExperiments.length > 0 && (
+          <RecruiterCalendar
+            events={calendarEvents}
+            onOpenRoster={(expId) => {
+              const target = myExperiments.find((e) => String(e.id) === String(expId))
+              if (target) handleOpenRoster(target)
+            }}
+          />
+        )}
 
         {/* 募集一覧セクション */}
         <section className="space-y-3">
@@ -336,7 +390,11 @@ export default function ManagePage() {
       <RosterDialog
         experiment={rosterExp}
         open={rosterOpen}
-        onOpenChange={setRosterOpen}
+        onOpenChange={(open) => {
+          setRosterOpen(open)
+          // 名簿で応募の取り消し・変更があり得るので、閉じたときにカレンダーを更新
+          if (!open) fetchCalendarApps()
+        }}
       />
 
       {/* 募集削除・取り下げ確認モーダル */}
