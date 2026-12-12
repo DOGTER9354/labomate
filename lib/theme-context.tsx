@@ -35,11 +35,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     setResolvedTheme(effectiveTheme)
 
-    if (effectiveTheme === 'dark') {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-    }
+    // globals.css の `:root:not(.light)`（OSダーク時のメディアクエリ）に負けないよう、
+    // dark / light を排他的に付け外しする
+    const root = document.documentElement
+    root.classList.toggle('dark', effectiveTheme === 'dark')
+    root.classList.toggle('light', effectiveTheme === 'light')
   }
 
   useEffect(() => {

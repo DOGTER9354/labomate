@@ -63,6 +63,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ja" suppressHydrationWarning className="overflow-x-hidden">
+      <head>
+        {/* 描画前に保存済みテーマを適用し、ダーク/ライトのちらつきを防ぐ（lib/theme-context.tsx と同じ判定） */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var m=localStorage.getItem('labomate_theme_mode');var d=m==='dark'||((m!=='light')&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.classList.toggle('light',!d);}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className={`${inter.className} min-h-dvh w-full overflow-x-hidden bg-background text-foreground antialiased selection:bg-primary/20`}>
         <ThemeProvider>
           <FontSizeProvider>
