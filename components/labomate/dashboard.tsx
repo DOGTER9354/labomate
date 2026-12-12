@@ -35,15 +35,24 @@ import { CreateExperimentDialog } from '@/components/labomate/create-experiment-
 import { WelcomeDialog, WELCOME_SEEN_KEY } from '@/components/labomate/welcome-dialog'
 import { OnboardingTour, tourDoneKey } from '@/components/labomate/onboarding-tour'
 import { ParticipantCalendar, buildCalendarEvents } from '@/components/labomate/participant-calendar'
+import { SearchFilterPanel } from '@/components/labomate/search-filter-panel'
+import {
+  DEFAULT_FILTERS,
+  SORT_OPTIONS,
+  countActiveFilters,
+  matchesFilters,
+  matchesQuery,
+  sortExperiments,
+  type ExperimentFilters,
+  type FilterProfile,
+  type SortId,
+} from '@/lib/experiment-filters'
 import {
   EXPERIMENTS,
-  FILTERS,
   formatYen,
-  matchesFilter,
   isExperimentCategory,
   type Experiment,
   type ExperimentCategory,
-  type FilterId,
 } from '@/lib/experiments'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth-context'
@@ -113,7 +122,14 @@ export function Dashboard() {
   const isJa = language === 'ja'
 
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<FilterId>('all')
+  const [filters, setFilters] = useState<ExperimentFilters>(DEFAULT_FILTERS)
+  const [sort, setSort] = useState<SortId>('newest')
+  // 「自分に合うもの」絞り込み用。プロフィール（labomate_user_profile）の適性項目だけ読む
+  const [filterProfile, setFilterProfile] = useState<FilterProfile>({
+    dominantHand: '設定なし',
+    vision: '設定なし',
+    gender: '設定なし',
+  })
   const [modeTab, setModeTab] = useState<StudyModeTab>('all')
   const [selected, setSelected] = useState<Experiment | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -542,27 +558,35 @@ export function Dashboard() {
   }, [publicExperiments])
 
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return publicExperiments.filter((exp) => {
+    const filtered = publicExperiments.filter((exp) => {
       if (modeTab === 'in-person' && exp.mode === 'online') return false
       if (modeTab === 'online' && exp.mode !== 'online') return false
-      if (!matchesFilter(exp, filter)) return false
-      if (!q) return true
-      return [
-        exp.title,
-        exp.department,
-        exp.location,
-        exp.category,
-        exp.labName,
-        ...exp.requirements,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(q)
+      if (!matchesFilters(exp, filters, filterProfile)) return false
+      return matchesQuery(exp, query)
     })
-  }, [query, filter, modeTab, publicExperiments])
+    return sortExperiments(filtered, sort)
+  }, [query, filters, filterProfile, sort, modeTab, publicExperiments])
 
-  const filterLabel = FILTERS.find((f) => f.id === filter)?.label
+  const activeFilterCount = countActiveFilters(filters)
+
+  // プロフィール（ローカル保存）を読み込む。ログイン状態が変わったら読み直す
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem('labomate_user_profile')
+      if (!cached) {
+        setFilterProfile({ dominantHand: '設定なし', vision: '設定なし', gender: '設定なし' })
+        return
+      }
+      const parsed = JSON.parse(cached)
+      setFilterProfile({
+        dominantHand: parsed.dominantHand || '設定なし',
+        vision: parsed.vision || '設定なし',
+        gender: parsed.gender || '設定なし',
+      })
+    } catch (e) {
+      console.error(e)
+    }
+  }, [user])
 
   const openExperiment = (exp: Experiment) => {
     setSelected(exp)
@@ -712,10 +736,6 @@ export function Dashboard() {
   return (
     <div className="min-h-dvh w-full overflow-x-hidden bg-background text-foreground relative flex flex-col">
       <TopNav
-        query={query}
-        onQueryChange={setQuery}
-        filter={filter}
-        onFilterChange={setFilter}
         onOpenCreateModal={() => setCreateDialogOpen(true)}
         userName={userName}
       />
@@ -1138,7 +1158,16 @@ export function Dashboard() {
           )}
         </div>
 
-        {/* リストヘッダー & 🔃 リロードボタン */}
+        {/* 検索バー ＆ 絞り込み（モバイルでも表示） */}
+        <SearchFilterPanel
+          query={query}
+          onQueryChange={setQuery}
+          filters={filters}
+          onFiltersChange={setFilters}
+          profile={filterProfile}
+        />
+
+        {/* リストヘッダー & 並び替え & 🔃 リロードボタン */}
         <div className="flex items-center justify-between gap-2 pt-1">
           <div>
             <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-balance text-foreground">
@@ -1150,10 +1179,24 @@ export function Dashboard() {
             </h1>
             <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">
               {visible.length} {t('studiesCount')}
-              {filter !== 'all' && ` · ${filterLabel}`}
+              {activeFilterCount > 0 && ` · ${isJa ? `絞り込み${activeFilterCount}件` : `${activeFilterCount} filter${activeFilterCount > 1 ? 's' : ''}`}`}
               {query.trim() && ` · matching "${query.trim()}"`}
             </p>
           </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortId)}
+            aria-label={isJa ? '並び替え' : 'Sort'}
+            className="h-8 rounded-lg border bg-background px-2 text-xs font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.id} value={o.id}>
+                {isJa ? o.ja : o.en}
+              </option>
+            ))}
+          </select>
 
           <Button
             variant="outline"
@@ -1170,6 +1213,7 @@ export function Dashboard() {
             />
             <span className="hidden sm:inline">{isJa ? '更新' : 'Refresh'}</span>
           </Button>
+          </div>
         </div>
 
         {/* 実験カードグリッド */}
@@ -1202,7 +1246,7 @@ export function Dashboard() {
               className="mt-4 rounded-lg"
               onClick={() => {
                 setQuery('')
-                setFilter('all')
+                setFilters(DEFAULT_FILTERS)
                 setModeTab('all')
               }}
             >

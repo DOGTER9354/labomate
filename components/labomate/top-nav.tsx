@@ -112,7 +112,7 @@ export function TopNav({
 
         {/* 検索バー（中央・PC/タブレット） */}
         {onQueryChange && (
-          <div data-tour="search" className="flex-1 max-w-md mx-2 hidden md:block">
+          <div className="flex-1 max-w-md mx-2 hidden md:block">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <Input
