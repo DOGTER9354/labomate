@@ -23,7 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export function parseSlotTime(
   slotTime: string | null,
   appliedAt: string
-): { start: Date; timeLabel: string; hasTime: boolean } | null {
+): { start: Date; end?: Date; timeLabel: string; hasTime: boolean } | null {
   if (!slotTime) return null
   const md = slotTime.match(/(\d{1,2})\/(\d{1,2})/)
   if (!md) return null
@@ -47,9 +47,13 @@ export function parseSlotTime(
   if (!tm) return { start: date, timeLabel: '', hasTime: false }
 
   date.setHours(Number(tm[1]), Number(tm[2]), 0, 0)
+  const end = new Date(date)
+  end.setHours(Number(tm[3]), Number(tm[4]), 0, 0)
+  if (end.getTime() <= date.getTime()) end.setDate(end.getDate() + 1) // 日またぎ
   const pad = (s: string) => s.padStart(2, '0')
   return {
     start: date,
+    end,
     timeLabel: `${pad(tm[1])}:${tm[2]}-${pad(tm[3])}:${tm[4]}`,
     hasTime: true,
   }
@@ -90,6 +94,7 @@ export function buildCalendarEvents<T extends CalendarApplication>(
         at: deadline,
         hasTime: true,
         title,
+        exportTitle: `【${deadlineSuffix}】${title}`,
         timeLabel: `${hh}:${mm} ${deadlineSuffix}`,
         experimentId: String(app.experiment_id),
       })
@@ -101,6 +106,8 @@ export function buildCalendarEvents<T extends CalendarApplication>(
         kind: 'in-person',
         at: parsed.start,
         hasTime: parsed.hasTime,
+        end: parsed.end,
+        location: exp?.location || undefined,
         title,
         timeLabel: parsed.timeLabel,
         experimentId: String(app.experiment_id),

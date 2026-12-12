@@ -1,9 +1,10 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, Globe2, Building2 } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, Globe2, Building2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/language-context'
+import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar-export'
 
 export interface CalendarEvent {
   id: string
@@ -16,6 +17,12 @@ export interface CalendarEvent {
   timeLabel: string
   /** 補足（例: 応募 2/5名）。任意 */
   detail?: string
+  /** 外部カレンダー側のタイトル（例: 【締切】実験名）。未指定なら title */
+  exportTitle?: string
+  /** 時刻付きの対面予定の終了時刻（外部カレンダー出力用） */
+  end?: Date
+  /** 場所（外部カレンダー出力用） */
+  location?: string
   experimentId: string
 }
 
@@ -84,6 +91,24 @@ export function MonthCalendar({ events, onSelectEvent, heading, legend }: MonthC
   const moveMonth = (delta: number) =>
     setViewMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1))
 
+  const monthEvents = useMemo(
+    () =>
+      events.filter(
+        (ev) => ev.at.getFullYear() === viewMonth.getFullYear() && ev.at.getMonth() === viewMonth.getMonth()
+      ),
+    [events, viewMonth]
+  )
+
+  const exportMonth = () => {
+    if (monthEvents.length === 0) return
+    const ym = `${viewMonth.getFullYear()}-${String(viewMonth.getMonth() + 1).padStart(2, '0')}`
+    downloadIcs(`colabo-calendar-${ym}.ics`, buildIcs(monthEvents))
+  }
+
+  const exportOne = (ev: CalendarEvent) => {
+    downloadIcs(`colabo-${ev.id}.ics`, buildIcs([ev]))
+  }
+
   const goToday = () => {
     const now = new Date()
     setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1))
@@ -136,9 +161,22 @@ export function MonthCalendar({ events, onSelectEvent, heading, legend }: MonthC
                 <ChevronRight className="size-4" />
               </Button>
             </div>
-            <Button variant="ghost" size="sm" onClick={goToday} className="h-7 px-2 text-xs font-semibold">
-              {isJa ? '今日' : 'Today'}
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={exportMonth}
+                disabled={monthEvents.length === 0}
+                title={isJa ? '表示中の月の予定を .ics で書き出し（Apple・Outlook・Googleなどに読み込めます）' : 'Export this month as .ics'}
+                className="h-7 gap-1 px-2 text-xs font-semibold"
+              >
+                <Download className="size-3.5" />
+                <span>{isJa ? '書き出し' : 'Export'}</span>
+              </Button>
+              <Button variant="ghost" size="sm" onClick={goToday} className="h-7 px-2 text-xs font-semibold">
+                {isJa ? '今日' : 'Today'}
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-7 gap-0.5 text-center">
@@ -215,32 +253,57 @@ export function MonthCalendar({ events, onSelectEvent, heading, legend }: MonthC
               </p>
             ) : (
               selectedEvents.map((ev) => (
-                <button
+                <div
                   key={ev.id}
-                  type="button"
-                  onClick={() => onSelectEvent(ev)}
-                  className="flex w-full items-center gap-2.5 rounded-xl border bg-background/70 px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/50"
+                  className="overflow-hidden rounded-xl border bg-background/70 transition-colors hover:border-primary/40"
                 >
-                  <span
-                    className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${
-                      ev.kind === 'in-person' ? 'bg-blue-500/10 text-blue-500' : 'bg-amber-500/10 text-amber-500'
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => onSelectEvent(ev)}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-muted/50"
                   >
-                    {ev.kind === 'in-person' ? <Building2 className="size-3.5" /> : <Globe2 className="size-3.5" />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-bold text-foreground">{ev.title}</span>
-                    {ev.timeLabel && (
-                      <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                        <Clock className="size-3" />
-                        {ev.timeLabel}
-                      </span>
-                    )}
-                    {ev.detail && (
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">{ev.detail}</span>
-                    )}
-                  </span>
-                </button>
+                    <span
+                      className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${
+                        ev.kind === 'in-person' ? 'bg-blue-500/10 text-blue-500' : 'bg-amber-500/10 text-amber-500'
+                      }`}
+                    >
+                      {ev.kind === 'in-person' ? <Building2 className="size-3.5" /> : <Globe2 className="size-3.5" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-bold text-foreground">{ev.title}</span>
+                      {ev.timeLabel && (
+                        <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                          <Clock className="size-3" />
+                          {ev.timeLabel}
+                        </span>
+                      )}
+                      {ev.detail && (
+                        <span className="mt-0.5 block text-[11px] text-muted-foreground">{ev.detail}</span>
+                      )}
+                    </span>
+                  </button>
+
+                  {/* 外部カレンダーへ出力（行のタップ＝詳細表示とは別操作） */}
+                  <div className="flex items-center justify-end gap-1 border-t bg-muted/20 px-2 py-1">
+                    <a
+                      href={googleCalendarUrl(ev)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <CalendarPlus className="size-3" />
+                      <span>{isJa ? 'Googleカレンダーに追加' : 'Add to Google Calendar'}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => exportOne(ev)}
+                      className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <Download className="size-3" />
+                      <span>.ics</span>
+                    </button>
+                  </div>
+                </div>
               ))
             )}
           </div>

@@ -73,6 +73,7 @@ export function buildRecruiterEvents(
       at,
       hasTime: false,
       title: exp.title || '',
+      exportTitle: `【${labels.deadline}】${exp.title || ''}`,
       timeLabel: labels.deadline,
       experimentId: String(exp.id),
     })
@@ -104,6 +105,8 @@ export function buildRecruiterEvents(
       kind: 'in-person',
       at: parsed.start,
       hasTime: parsed.hasTime,
+      end: parsed.end,
+      location: exp.location || undefined,
       title: exp.title || '',
       timeLabel: parsed.timeLabel,
       detail: labels.applicants(apps.length, capacity),
