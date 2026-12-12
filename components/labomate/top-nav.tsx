@@ -112,7 +112,7 @@ export function TopNav({
 
         {/* 検索バー（中央・PC/タブレット） */}
         {onQueryChange && (
-          <div className="flex-1 max-w-md mx-2 hidden md:block">
+          <div data-tour="search" className="flex-1 max-w-md mx-2 hidden md:block">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <Input
@@ -206,6 +206,7 @@ export function TopNav({
           {/* 保有コインリンク */}
           <Link
             href="/shop"
+            data-tour="coins"
             className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full border bg-amber-500/10 border-amber-500/25 text-amber-500 hover:bg-amber-500/15 transition-colors font-bold text-[11px] sm:text-xs"
           >
             <Coins className="size-3 sm:size-3.5 text-amber-500 shrink-0" />

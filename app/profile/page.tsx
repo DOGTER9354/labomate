@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeft,
+  Compass,
   Coins,
   ShieldCheck,
   CheckCircle2,
@@ -1416,6 +1417,26 @@ export default function ProfilePage() {
                     EN
                   </Button>
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pb-3 border-b">
+                <div className="space-y-0.5">
+                  <p className="font-bold text-foreground flex items-center gap-1.5">
+                    <Compass className="size-3.5 text-muted-foreground" />
+                    <span>{isJa ? '使い方ガイド' : 'App tour'}</span>
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {isJa ? '「探す」画面の使い方をもう一度見る' : 'Replay the Explore screen walkthrough'}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => router.push('/?tour=1')}
+                  className="h-7 px-2.5 text-xs font-semibold shrink-0"
+                >
+                  {isJa ? 'もう一度見る' : 'Replay'}
+                </Button>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b">

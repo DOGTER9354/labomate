@@ -32,6 +32,8 @@ import { TopNav } from '@/components/labomate/top-nav'
 import { ExperimentCard, type ParticipationStatus } from '@/components/labomate/experiment-card'
 import { ExperimentDialog } from '@/components/labomate/experiment-dialog'
 import { CreateExperimentDialog } from '@/components/labomate/create-experiment-dialog'
+import { WelcomeDialog, WELCOME_SEEN_KEY } from '@/components/labomate/welcome-dialog'
+import { OnboardingTour, tourDoneKey } from '@/components/labomate/onboarding-tour'
 import {
   EXPERIMENTS,
   FILTERS,
@@ -128,6 +130,11 @@ export function Dashboard() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const initialDeepLinkHandled = useRef(false)
+
+  // 初回案内：未ログイン→ウェルカムダイアログ、ログイン済み→操作ツアー（どちらも一度きり）
+  const [welcomeOpen, setWelcomeOpen] = useState(false)
+  const [tourOpen, setTourOpen] = useState(false)
+  const onboardingChecked = useRef(false)
 
   const [isStandaloneApp, setIsStandaloneApp] = useState(true)
   const [isIosDevice, setIsIosDevice] = useState(false)
@@ -447,6 +454,61 @@ export function Dashboard() {
       }
     }
   }, [experiments])
+
+  useEffect(() => {
+    if (authLoading || onboardingChecked.current) return
+    if (typeof window === 'undefined') return
+
+    const params = new URLSearchParams(window.location.search)
+
+    // プロフィールの「ツアーをもう一度見る」から（?tour=1）。完了フラグに関係なく開く
+    if (params.get('tour') === '1') {
+      if (experiments.length === 0) return // 一覧の描画を待つ
+      onboardingChecked.current = true
+      params.delete('tour')
+      const qs = params.toString()
+      window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : ''))
+      setTourOpen(true)
+      return
+    }
+
+    // 共有リンク（?exp=）で来た人には案内を被せない
+    if (params.get('exp')) {
+      onboardingChecked.current = true
+      return
+    }
+
+    try {
+      if (!user) {
+        onboardingChecked.current = true
+        if (localStorage.getItem(WELCOME_SEEN_KEY) !== 'true') setWelcomeOpen(true)
+        return
+      }
+      if (experiments.length === 0) return // カードが出てからツアーを始める
+      onboardingChecked.current = true
+      if (localStorage.getItem(tourDoneKey(user.id)) !== 'true') {
+        setTimeout(() => setTourOpen(true), 600)
+      }
+    } catch {
+      // localStorage が使えない環境では案内を出さない
+      onboardingChecked.current = true
+    }
+  }, [authLoading, user, experiments])
+
+  const handleWelcomeDismiss = () => {
+    setWelcomeOpen(false)
+    try {
+      localStorage.setItem(WELCOME_SEEN_KEY, 'true')
+    } catch {}
+  }
+
+  const handleTourClose = () => {
+    setTourOpen(false)
+    if (!user) return
+    try {
+      localStorage.setItem(tourDoneKey(user.id), 'true')
+    } catch {}
+  }
 
   const handleRefresh = async () => {
     setIsRefreshing(true)
@@ -910,7 +972,7 @@ export function Dashboard() {
         </div>
 
         {/* 2大カテゴリ切り替えタブ ＋ アプリダウンロードバナー */}
-        <div className="rounded-2xl border bg-card/60 p-2 sm:p-2.5 shadow-sm backdrop-blur">
+        <div data-tour="mode-tabs" className="rounded-2xl border bg-card/60 p-2 sm:p-2.5 shadow-sm backdrop-blur">
           <div className="grid grid-cols-3 gap-1 sm:gap-2">
             <button
               type="button"
@@ -1087,7 +1149,7 @@ export function Dashboard() {
 
         {/* 実験カードグリッド */}
         {visible.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div data-tour="experiment-list" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {visible.map((exp) => {
               const expId = String(exp.id)
               const allowMultiple = Boolean((exp as any).allowMultipleSlots || (exp as any).allow_multiple_slots)
@@ -1162,6 +1224,10 @@ export function Dashboard() {
           fetchExperiments()
         }}
       />
+
+      {/* 初回案内（未ログイン：ウェルカム／ログイン後：操作ツアー） */}
+      <WelcomeDialog open={welcomeOpen} onDismiss={handleWelcomeDismiss} />
+      <OnboardingTour open={tourOpen} onClose={handleTourClose} />
 
       {/* 応募確定トースト通知 */}
       {toastMessage && (

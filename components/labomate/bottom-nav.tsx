@@ -45,6 +45,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Bottom Navigation"
+      data-tour="bottom-nav"
       className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/80 bg-background/85 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto flex h-16 max-w-lg items-center justify-around px-4">
