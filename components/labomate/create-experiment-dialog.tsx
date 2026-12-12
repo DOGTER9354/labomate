@@ -43,6 +43,7 @@ import {
   KeyRound,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { CATEGORIES, isExperimentCategory, type ExperimentCategory } from '@/lib/experiments'
 import { useAuth } from '@/lib/auth-context'
 import { AnalogTimePicker } from '@/components/labomate/analog-time-picker'
 import { SegmentedDatePicker } from '@/components/labomate/segmented-date-picker'
@@ -101,6 +102,7 @@ export function CreateExperimentDialog({
   const [isPrivate, setIsPrivate] = useState<boolean>(false)
   const [title, setTitle] = useState('')
   const [labName, setLabName] = useState('')
+  const [category, setCategory] = useState<ExperimentCategory>('Other')
   const [location, setLocation] = useState('')
   const [durationMins, setDurationMins] = useState('30')
   const [rewardType, setRewardType] = useState('謝礼なし')
@@ -221,6 +223,7 @@ export function CreateExperimentDialog({
       setIsPrivate(Boolean(initialData.is_private || initialData.isPrivate))
       setTitle(initialData.title || '')
       setLabName(initialData.lab_name || initialData.labName || '')
+      setCategory(isExperimentCategory(initialData.category) ? initialData.category : 'Other')
       setLocation(initialData.location || '')
       setDurationMins(String(initialData.duration_mins || 30))
 
@@ -294,6 +297,7 @@ export function CreateExperimentDialog({
       setIsPrivate(false)
       setTitle('')
       setLabName('')
+      setCategory('Other')
       setLocation('')
       setDurationMins('30')
       setRewardType('謝礼なし')
@@ -527,6 +531,7 @@ export function CreateExperimentDialog({
       const experimentPayload: any = {
         title: title.trim(),
         lab_name: labName.trim(),
+        category,
         format: mode === 'online' ? 'オンライン' : '学内対面',
         location:
           mode === 'online'
@@ -599,6 +604,7 @@ export function CreateExperimentDialog({
         delete corePayload.required_vision
         delete corePayload.custom_qualifications
         delete corePayload.closing_date
+        delete corePayload.category // 列が無い環境でも保存できるように
         delete corePayload.deadline
 
         error = await attemptSave(corePayload)
@@ -971,6 +977,31 @@ export function CreateExperimentDialog({
                       />
                     </div>
                   )}
+                </div>
+
+                {/* カテゴリ（探す側の表示・今後の絞り込みに使う） */}
+                <div className="space-y-1.5 text-xs">
+                  <Label className="font-bold text-foreground">カテゴリ</Label>
+                  <div role="group" aria-label="カテゴリ" className="flex flex-wrap gap-1.5">
+                    {CATEGORIES.map((c) => {
+                      const active = category === c.id
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setCategory(c.id)}
+                          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                            active
+                              ? 'border-primary bg-primary text-primary-foreground'
+                              : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                          }`}
+                        >
+                          {c.ja}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
 
                 {/* オンライン用設定エリア */}

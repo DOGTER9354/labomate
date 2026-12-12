@@ -4,6 +4,34 @@ export type ExperimentCategory =
   | 'VR / Eye-Tracking'
   | 'Online Survey'
   | 'Language & Communication'
+  | 'Information & Media'
+  | 'Design & Art'
+  | 'Environment & Society'
+  | 'Health & Sports'
+  | 'Other'
+
+/** 募集フォームの選択肢と表示ラベル。id は experiments.category にそのまま保存される */
+export const CATEGORIES: { id: ExperimentCategory; ja: string; en: string }[] = [
+  { id: 'Cognitive Psychology', ja: '認知・心理', en: 'Cognitive Psychology' },
+  { id: 'Behavioral Economics', ja: '行動経済', en: 'Behavioral Economics' },
+  { id: 'VR / Eye-Tracking', ja: 'VR・視線計測', en: 'VR / Eye-Tracking' },
+  { id: 'Language & Communication', ja: '言語・コミュニケーション', en: 'Language & Communication' },
+  { id: 'Information & Media', ja: '情報・メディア', en: 'Information & Media' },
+  { id: 'Design & Art', ja: 'デザイン・アート', en: 'Design & Art' },
+  { id: 'Environment & Society', ja: '環境・社会', en: 'Environment & Society' },
+  { id: 'Health & Sports', ja: '健康・スポーツ', en: 'Health & Sports' },
+  { id: 'Online Survey', ja: 'オンライン調査', en: 'Online Survey' },
+  { id: 'Other', ja: 'その他', en: 'Other' },
+]
+
+export function isExperimentCategory(value: unknown): value is ExperimentCategory {
+  return CATEGORIES.some((c) => c.id === value)
+}
+
+export function categoryLabel(category: ExperimentCategory, isJa: boolean): string {
+  const found = CATEGORIES.find((c) => c.id === category)
+  return found ? (isJa ? found.ja : found.en) : category
+}
 
 export interface TimeSlot {
   id: string

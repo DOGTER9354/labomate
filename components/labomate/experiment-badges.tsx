@@ -1,6 +1,21 @@
-import { Brain, ClipboardList, Glasses, MessageSquare, TrendingUp, type LucideIcon } from 'lucide-react'
+'use client'
+
+import {
+  Brain,
+  ClipboardList,
+  Cpu,
+  Glasses,
+  HeartPulse,
+  Leaf,
+  MessageSquare,
+  Palette,
+  Tag,
+  TrendingUp,
+  type LucideIcon,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { isFewSpotsLeft, type Experiment, type ExperimentCategory } from '@/lib/experiments'
+import { useLanguage } from '@/lib/language-context'
+import { categoryLabel, isFewSpotsLeft, type Experiment, type ExperimentCategory } from '@/lib/experiments'
 
 const CATEGORY_ICONS: Record<ExperimentCategory, LucideIcon> = {
   'Cognitive Psychology': Brain,
@@ -8,6 +23,11 @@ const CATEGORY_ICONS: Record<ExperimentCategory, LucideIcon> = {
   'VR / Eye-Tracking': Glasses,
   'Online Survey': ClipboardList,
   'Language & Communication': MessageSquare,
+  'Information & Media': Cpu,
+  'Design & Art': Palette,
+  'Environment & Society': Leaf,
+  'Health & Sports': HeartPulse,
+  Other: Tag,
 }
 
 export function StatusBadge({ experiment }: { experiment: Experiment }) {
@@ -26,11 +46,12 @@ export function StatusBadge({ experiment }: { experiment: Experiment }) {
 }
 
 export function CategoryBadge({ category }: { category: ExperimentCategory }) {
-  const Icon = CATEGORY_ICONS[category]
+  const { language } = useLanguage()
+  const Icon = CATEGORY_ICONS[category] ?? Tag
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">
-      <Icon className="size-3.5" aria-hidden="true" />
-      {category}
+    <span className="inline-flex items-center gap-1 rounded-full bg-accent px-1.5 py-0 text-[10px] font-medium text-accent-foreground">
+      <Icon className="size-3" aria-hidden="true" />
+      {categoryLabel(category, language === 'ja')}
     </span>
   )
 }

@@ -19,6 +19,7 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import { Experiment, formatYen } from '@/lib/experiments'
+import { CategoryBadge } from '@/components/labomate/experiment-badges'
 import { useLanguage } from '@/lib/language-context'
 
 export type ParticipationStatus = 'none' | 'applied' | 'completed'
@@ -173,6 +174,8 @@ export function ExperimentCard({
                 </span>
               )}
             </Badge>
+
+            {experiment.category && <CategoryBadge category={experiment.category} />}
 
             {isLongTerm && (
               <Badge

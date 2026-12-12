@@ -40,6 +40,7 @@ import {
   FILTERS,
   formatYen,
   matchesFilter,
+  isExperimentCategory,
   type Experiment,
   type ExperimentCategory,
   type FilterId,
@@ -305,13 +306,13 @@ export function Dashboard() {
 
           const isLongTerm = Boolean(item.is_long_term)
 
-          let category: ExperimentCategory = item.category || 'Cognitive Psychology'
-          if (!item.category) {
-            if (item.field?.includes('経済')) category = 'Behavioral Economics'
-            else if (item.field?.includes('VR') || item.field?.includes('視線'))
-              category = 'VR / Eye-Tracking'
-            else if (isOnline) category = 'Online Survey'
-          }
+          // 募集者が選んだカテゴリ（experiments.category）を優先。未設定・未知の値のときだけ field から推測する
+          let category: ExperimentCategory = 'Other'
+          if (isExperimentCategory(item.category)) {
+            category = item.category
+          } else if (item.field?.includes('経済')) category = 'Behavioral Economics'
+          else if (item.field?.includes('VR') || item.field?.includes('視線')) category = 'VR / Eye-Tracking'
+          else if (isOnline) category = 'Online Survey'
 
           let parsedSlots: any[] = []
           if (Array.isArray(item.slots)) {
