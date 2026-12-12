@@ -34,6 +34,7 @@ import { ExperimentDialog } from '@/components/labomate/experiment-dialog'
 import { CreateExperimentDialog } from '@/components/labomate/create-experiment-dialog'
 import { WelcomeDialog, WELCOME_SEEN_KEY } from '@/components/labomate/welcome-dialog'
 import { OnboardingTour, tourDoneKey } from '@/components/labomate/onboarding-tour'
+import { ParticipantCalendar, buildCalendarEvents } from '@/components/labomate/participant-calendar'
 import {
   EXPERIMENTS,
   FILTERS,
@@ -600,6 +601,18 @@ export function Dashboard() {
     return userApplications.filter((a) => isApplicationOnline(a))
   }, [userApplications, isApplicationOnline])
 
+  // 参加予定カレンダー用：対面スロットとオンライン回答締切
+  const calendarEvents = useMemo(
+    () =>
+      buildCalendarEvents(
+        userApplications,
+        experiments,
+        isApplicationOnline,
+        isJa ? '締切' : 'deadline'
+      ),
+    [userApplications, experiments, isApplicationOnline, isJa]
+  )
+
   const nextInPersonBooking = inPersonBookings.length > 0 ? inPersonBookings[0] : null
   const nextInPersonExperiment = nextInPersonBooking
     ? experiments.find((e) => String(e.id) === String(nextInPersonBooking.experiment_id))
@@ -970,6 +983,17 @@ export function Dashboard() {
             </div>
           )}
         </div>
+
+        {/* 参加予定カレンダー（ログイン中のみ・初期は折りたたみ） */}
+        {user && (
+          <ParticipantCalendar
+            events={calendarEvents}
+            onOpenExperiment={(expId) => {
+              const targetExp = experiments.find((e) => String(e.id) === String(expId))
+              if (targetExp) openExperiment(targetExp)
+            }}
+          />
+        )}
 
         {/* 2大カテゴリ切り替えタブ ＋ アプリダウンロードバナー */}
         <div data-tour="mode-tabs" className="rounded-2xl border bg-card/60 p-2 sm:p-2.5 shadow-sm backdrop-blur">
