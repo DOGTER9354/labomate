@@ -68,9 +68,15 @@ Large dialog components hold most of the feature logic. Read them before changin
 3. CLAUDE.md の変更はコミットしない（コミットは承認後）。未コミットの変更や未 push のコミットがあれば、そのことを伝える。
 4. 最後に「保存しました。`/clear` して大丈夫です」と一言で伝える。
 
-## 現在の状態（最終更新: 2026-12-13）
+## 現在の状態（最終更新: 2026-12-13 save 時点）
 
-- **完了済み（本番反映済み）**: ウェルカムダイアログ＆ツアー、参加者カレンダー、募集者カレンダー、.ics / Google カレンダー出力、カテゴリ設定、探す画面の検索・フィルター、**大学メール認証の本番化**（Gmail SMTP、サーバー側でバッジ付与）。
+- **完了済み（本番反映済み）**: ウェルカムダイアログ＆ツアー、参加者カレンダー、募集者カレンダー、.ics / Google カレンダー出力、カテゴリ設定、探す画面の検索・フィルター、**大学メール認証の本番化**（Gmail SMTP、サーバー側でバッジ付与）、詳細ダイアログと URL `?exp=<id>` の連動、募集カレンダーの「募集ページを見る」、参加者カレンダーへの謝礼表示（合計・Google/.ics 説明欄）。
 - **大学認証の運用メモ**: Vercel の環境変数に `MAIL_PROVIDER=smtp` / `SMTP_*` / `MAIL_FROM` / `SUPABASE_SERVICE_ROLE_KEY` を設定済み。Gmail は1日約500通まで。増えたら `MAIL_PROVIDER=resend`＋独自ドメインへ切替（コード変更不要）。DB 側は `academic_verification_codes` の RLS（直接アクセス不可）と、バッジ列を守るトリガー `protect_academic_columns` を適用済み。
 - **Notion の ID**: Master Todo DB = `collection://4206c30e-b940-80d9-809b-000b55d45378`、Master Archive DB = `collection://5266c30e-b940-837c-9a93-071d9b74d4a7`。`Details (Optional)` はファイル型プロパティで、ページ URL を入れられる。
-- **未着手**: Master Todo DB の Status が Done 以外のタスク（次回、挨拶されたら候補を提示する）。トリガー型タスク「利用者が増えたらメール送信を Resend に切り替える」は保留中。
+- **保留中**: 「CoLaboからLINEオープンチャット/Discordに飛べるようにする」は、ユーザーがまだ LINE オープンチャットと Discord の招待 URL を作っていないため保留。作成後に着手（案: `lib/community-links.ts` に URL を集約し、`app/about/page.tsx` の「公式SNS・コミュニティ」に追加。URL が空なら非表示）。作成手順の案内と Master Todo/Archive への追加は承認後。
+- **Notion の扱い**: 親タスク「カレンダー機能をつける」は子タスクが残っているので、ユーザーが指示するまで Status を変えない。
+- **未着手**: Master Todo DB の Status が Done 以外のタスク（次回、挨拶されたら候補を提示する）。次の候補: 個人ダッシュボード、フレンド/フォロー機能、オンライン回答の謝礼の仕様整理、公式LINE通知（ドタキャン防止）。トリガー型タスク「利用者が増えたらメール送信を Resend に切り替える」は保留中。
+- **ハマりどころ**: ローカルで大学認証を試すには `.env.local` にも Vercel と同じ環境変数（`SUPABASE_SERVICE_ROLE_KEY` など）が必要。無いと 503、鍵が間違っていると 401（サーバーログに `getAuthenticatedUser: トークン検証に失敗` が出る）。大学認証の解除はアプリ内の確認ダイアログ（`app/profile/page.tsx`）を経由する。
+- **Notion 更新のコツ**: Todo/Archive の Status 更新は `notion-update-page` の `update_properties`（完了日は `date:Completion Date:start` と `date:Completion Date:is_datetime: 0`）。親子は `Parent item` にページ URL を入れる。
+- **作業方針**: 明らかな小さい不具合は、作業のついでに直して後で報告してよい（ユーザー許可済み）。
+- **未 push**: なし（2026-12-13 に push 済み）。CLAUDE.md の変更のみ未コミット。
