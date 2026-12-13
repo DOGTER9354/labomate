@@ -120,10 +120,12 @@ export function buildRecruiterEvents(
 interface RecruiterCalendarProps {
   events: CalendarEvent[]
   onOpenRoster: (experimentId: string) => void
+  /** 募集ページ（参加者に見える詳細）を開く */
+  onOpenListing: (experimentId: string) => void
 }
 
 /** 「募集」画面用：応募のあるスロットとオンライン募集の締切日の月表示カレンダー */
-export function RecruiterCalendar({ events, onOpenRoster }: RecruiterCalendarProps) {
+export function RecruiterCalendar({ events, onOpenRoster, onOpenListing }: RecruiterCalendarProps) {
   const { language } = useLanguage()
   const isJa = language === 'ja'
 
@@ -131,6 +133,10 @@ export function RecruiterCalendar({ events, onOpenRoster }: RecruiterCalendarPro
     <MonthCalendar
       events={events}
       onSelectEvent={(ev) => onOpenRoster(ev.experimentId)}
+      extraAction={{
+        label: isJa ? '募集ページを見る' : 'View listing',
+        onClick: (ev) => onOpenListing(ev.experimentId),
+      }}
       heading={isJa ? '募集カレンダー' : 'Recruitment Calendar'}
       legend={{
         inPerson: isJa ? '対面（応募のあるスロット）' : 'In-person (booked slots)',

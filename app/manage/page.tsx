@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   Plus,
   Users,
@@ -32,6 +33,7 @@ import {
 } from '@/components/labomate/recruiter-calendar'
 
 export default function ManagePage() {
+  const router = useRouter()
   const { language } = useLanguage()
   const isJa = language === 'ja'
   const { user, loading: authLoading } = useAuth()
@@ -235,6 +237,7 @@ export default function ManagePage() {
               const target = myExperiments.find((e) => String(e.id) === String(expId))
               if (target) handleOpenRoster(target)
             }}
+            onOpenListing={(expId) => router.push(`/?exp=${encodeURIComponent(expId)}`)}
           />
         )}
 

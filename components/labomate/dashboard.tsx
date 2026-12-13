@@ -591,6 +591,12 @@ export function Dashboard() {
   const openExperiment = (exp: Experiment) => {
     setSelected(exp)
     setDialogOpen(true)
+    // 詳細を開いている間は URL を ?exp=<id> にして、そのまま共有・再読込できるようにする
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href)
+      url.searchParams.set('exp', String(exp.id))
+      window.history.replaceState({}, '', url.pathname + url.search)
+    }
   }
 
   const handleDialogOpenChange = (open: boolean) => {

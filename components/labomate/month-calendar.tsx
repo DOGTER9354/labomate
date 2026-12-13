@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, Globe2, Building2 } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, ExternalLink, Globe2, Building2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/language-context'
 import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar-export'
@@ -31,6 +31,8 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 interface MonthCalendarProps {
   events: CalendarEvent[]
   onSelectEvent: (event: CalendarEvent) => void
+  /** 各予定の下に出す追加アクション（例: 募集ページを見る）。未指定なら非表示 */
+  extraAction?: { label: string; onClick: (event: CalendarEvent) => void }
   /** ヘッダーに出すタイトル（例: 参加予定カレンダー） */
   heading: string
   /** 凡例の文言（対面 / オンライン） */
@@ -38,7 +40,7 @@ interface MonthCalendarProps {
 }
 
 /** 月表示カレンダー（折りたたみ式）。対面は青、オンラインは琥珀色で日付に印を付ける */
-export function MonthCalendar({ events, onSelectEvent, heading, legend }: MonthCalendarProps) {
+export function MonthCalendar({ events, onSelectEvent, extraAction, heading, legend }: MonthCalendarProps) {
   const { language } = useLanguage()
   const isJa = language === 'ja'
 
@@ -285,6 +287,16 @@ export function MonthCalendar({ events, onSelectEvent, heading, legend }: MonthC
 
                   {/* 外部カレンダーへ出力（行のタップ＝詳細表示とは別操作） */}
                   <div className="flex items-center justify-end gap-1 border-t bg-muted/20 px-2 py-1">
+                    {extraAction && (
+                      <button
+                        type="button"
+                        onClick={() => extraAction.onClick(ev)}
+                        className="mr-auto inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/10"
+                      >
+                        <ExternalLink className="size-3" />
+                        <span>{extraAction.label}</span>
+                      </button>
+                    )}
                     <a
                       href={googleCalendarUrl(ev)}
                       target="_blank"
