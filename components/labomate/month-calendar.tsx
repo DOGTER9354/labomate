@@ -1,9 +1,10 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, ExternalLink, Globe2, Building2 } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, ExternalLink, Gift, Globe2, Building2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/language-context'
+import { formatYen } from '@/lib/experiments'
 import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar-export'
 
 export interface CalendarEvent {
@@ -23,6 +24,10 @@ export interface CalendarEvent {
   end?: Date
   /** 場所（外部カレンダー出力用） */
   location?: string
+  /** 謝礼の表示テキスト（例: Amazonギフト券 ¥1,500）。謝礼なしなら未指定 */
+  reward?: string
+  /** 謝礼の金額（円）。金額が分かる場合のみ */
+  rewardAmount?: number
   experimentId: string
 }
 
@@ -100,6 +105,18 @@ export function MonthCalendar({ events, onSelectEvent, extraAction, heading, leg
       ),
     [events, viewMonth]
   )
+
+  // 今月の謝礼予定：金額が分かるものは合計、金額なし（その他など）は件数で分ける
+  const monthReward = useMemo(() => {
+    let total = 0
+    let other = 0
+    for (const ev of monthEvents) {
+      if (!ev.reward) continue
+      if (ev.rewardAmount && ev.rewardAmount > 0) total += ev.rewardAmount
+      else other += 1
+    }
+    return { total, other }
+  }, [monthEvents])
 
   const exportMonth = () => {
     if (monthEvents.length === 0) return
@@ -247,6 +264,20 @@ export function MonthCalendar({ events, onSelectEvent, extraAction, heading, leg
             </span>
           </div>
 
+          {(monthReward.total > 0 || monthReward.other > 0) && (
+            <p className="flex flex-wrap items-center gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <Gift className="size-3.5 shrink-0" />
+              <span>
+                {isJa ? '今月の謝礼予定' : 'Rewards this month'}
+                {monthReward.total > 0 && ` ${formatYen(monthReward.total)}`}
+                {monthReward.other > 0 &&
+                  (isJa
+                    ? `${monthReward.total > 0 ? ' ＋ ' : ' '}その他${monthReward.other}件`
+                    : `${monthReward.total > 0 ? ' + ' : ' '}${monthReward.other} other`)}
+              </span>
+            </p>
+          )}
+
           <div className="space-y-1.5 border-t pt-3">
             <p className="text-xs font-bold text-foreground">{selectedLabel}</p>
             {selectedEvents.length === 0 ? (
@@ -281,6 +312,12 @@ export function MonthCalendar({ events, onSelectEvent, extraAction, heading, leg
                       )}
                       {ev.detail && (
                         <span className="mt-0.5 block text-[11px] text-muted-foreground">{ev.detail}</span>
+                      )}
+                      {ev.reward && (
+                        <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          <Gift className="size-3" />
+                          {ev.reward}
+                        </span>
                       )}
                     </span>
                   </button>

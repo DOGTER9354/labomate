@@ -1,6 +1,7 @@
 'use client'
 
 import { useLanguage } from '@/lib/language-context'
+import { formatYen } from '@/lib/experiments'
 import { MonthCalendar, type CalendarEvent } from '@/components/labomate/month-calendar'
 
 export type { CalendarEvent }
@@ -59,6 +60,17 @@ export function parseSlotTime(
   }
 }
 
+/** 案件から謝礼の表示テキストと金額を取り出す（謝礼なしなら null） */
+export function getRewardInfo(exp: any): { reward: string; rewardAmount?: number } | null {
+  if (!exp) return null
+  const type = String(exp.rewardType ?? exp.reward_type ?? '').trim()
+  const amount = Number(exp.rewardAmount ?? exp.reward_amount) || 0
+  const hasType = type !== '' && type !== '謝礼なし'
+  if (!hasType && amount <= 0) return null
+  const reward = amount > 0 ? `${hasType ? `${type} ` : ''}${formatYen(amount)}` : type
+  return { reward, rewardAmount: amount > 0 ? amount : undefined }
+}
+
 /**
  * 参加予定の応募から、カレンダーに載せる予定を作る。
  * - 対面: slot_time の日時
@@ -75,6 +87,7 @@ export function buildCalendarEvents<T extends CalendarApplication>(
   for (const app of applications) {
     const exp = experiments.find((e) => String(e.id) === String(app.experiment_id))
     const title = app.experiment_title || exp?.title || ''
+    const rewardInfo = getRewardInfo(exp)
 
     if (isOnline(app)) {
       if (app.status !== '確定') continue
@@ -96,6 +109,7 @@ export function buildCalendarEvents<T extends CalendarApplication>(
         title,
         exportTitle: `【${deadlineSuffix}】${title}`,
         timeLabel: `${hh}:${mm} ${deadlineSuffix}`,
+        ...rewardInfo,
         experimentId: String(app.experiment_id),
       })
     } else {
@@ -110,6 +124,7 @@ export function buildCalendarEvents<T extends CalendarApplication>(
         location: exp?.location || undefined,
         title,
         timeLabel: parsed.timeLabel,
+        ...rewardInfo,
         experimentId: String(app.experiment_id),
       })
     }

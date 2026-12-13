@@ -19,6 +19,8 @@ export interface ExportableEvent {
   /** 時刻付きの対面予定の終了時刻 */
   end?: Date
   location?: string
+  /** 謝礼の表示テキスト（例: Amazonギフト券 ¥1,500） */
+  reward?: string
   experimentId: string
 }
 
@@ -61,6 +63,7 @@ export function getEventRange(
 function buildDescription(ev: ExportableEvent): string {
   const lines = []
   if (ev.detail) lines.push(ev.detail)
+  if (ev.reward) lines.push(`謝礼: ${ev.reward}`)
   lines.push(`CoLabo: ${APP_URL}/?exp=${encodeURIComponent(ev.experimentId)}`)
   return lines.join('\n')
 }
@@ -68,7 +71,7 @@ function buildDescription(ev: ExportableEvent): string {
 function escapeText(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\;')
+    .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
     .replace(/\r?\n/g, '\\n')
 }
