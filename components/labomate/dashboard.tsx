@@ -50,7 +50,7 @@ import {
 import {
   EXPERIMENTS,
   formatYen,
-  isExperimentCategory,
+  resolveCategories,
   type Experiment,
   type ExperimentCategory,
 } from '@/lib/experiments'
@@ -322,13 +322,15 @@ export function Dashboard() {
 
           const isLongTerm = Boolean(item.is_long_term)
 
-          // 募集者が選んだカテゴリ（experiments.category）を優先。未設定・未知の値のときだけ field から推測する
-          let category: ExperimentCategory = 'Other'
-          if (isExperimentCategory(item.category)) {
-            category = item.category
-          } else if (item.field?.includes('経済')) category = 'Behavioral Economics'
-          else if (item.field?.includes('VR') || item.field?.includes('視線')) category = 'VR / Eye-Tracking'
-          else if (isOnline) category = 'Online Survey'
+          // 募集者が選んだカテゴリ（experiments.categories / category）を優先。未設定・未知の値のときだけ field から推測する
+          let categories = resolveCategories(item.categories, item.category)
+          if (categories.length === 0) {
+            let guessed: ExperimentCategory = 'Other'
+            if (item.field?.includes('経済')) guessed = 'Behavioral Economics'
+            else if (item.field?.includes('VR') || item.field?.includes('視線')) guessed = 'VR / Eye-Tracking'
+            else if (isOnline) guessed = 'Online Survey'
+            categories = [guessed]
+          }
 
           let parsedSlots: any[] = []
           if (Array.isArray(item.slots)) {
@@ -385,7 +387,8 @@ export function Dashboard() {
           return {
             id: item.id,
             title: item.title || '無題の実験',
-            category: category,
+            category: categories[0],
+            categories,
             department: item.department || item.field || '認知科学研究室',
             labName: item.lab_name || item.lab || '青山研究室',
             professor: item.professor || '指導教員',

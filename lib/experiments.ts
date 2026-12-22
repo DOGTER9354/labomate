@@ -33,6 +33,19 @@ export function categoryLabel(category: ExperimentCategory, isJa: boolean): stri
   return found ? (isJa ? found.ja : found.en) : category
 }
 
+/** 1つの募集に付けられるカテゴリの上限 */
+export const MAX_CATEGORIES = 3
+
+/**
+ * 募集のカテゴリ一覧を取り出す。experiments.categories（複数）を優先し、
+ * 無ければ従来の category（1つ）を使う。どちらも無効なら空配列
+ */
+export function resolveCategories(categories: unknown, category: unknown): ExperimentCategory[] {
+  const list = Array.isArray(categories) ? categories.filter(isExperimentCategory) : []
+  if (list.length > 0) return Array.from(new Set(list)).slice(0, MAX_CATEGORIES)
+  return isExperimentCategory(category) ? [category] : []
+}
+
 export interface TimeSlot {
   id: string
   date: string
@@ -44,7 +57,9 @@ export interface TimeSlot {
 export interface Experiment {
   id: string
   title: string
+  /** 代表カテゴリ（categories の1つ目） */
   category: ExperimentCategory
+  categories?: ExperimentCategory[]
   department: string
   location: string
   mode: 'in-person' | 'online'

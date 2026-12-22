@@ -1,4 +1,9 @@
-import { categoryLabel, type Experiment, type ExperimentCategory } from '@/lib/experiments'
+import {
+  categoryLabel,
+  resolveCategories,
+  type Experiment,
+  type ExperimentCategory,
+} from '@/lib/experiments'
 
 /** 探す画面の絞り込み条件。すべて AND で組み合わせる */
 export interface ExperimentFilters {
@@ -131,8 +136,7 @@ export function matchesQuery(exp: Experiment, rawQuery: string): boolean {
     exp.title,
     exp.department,
     exp.location,
-    exp.category,
-    exp.category ? categoryLabel(exp.category, true) : '',
+    ...resolveCategories(exp.categories, exp.category).flatMap((c) => [c, categoryLabel(c, true)]),
     exp.labName,
     exp.rewardType,
     e.reward,
@@ -144,7 +148,12 @@ export function matchesQuery(exp: Experiment, rawQuery: string): boolean {
 }
 
 export function matchesFilters(exp: Experiment, f: ExperimentFilters, profile: FilterProfile): boolean {
-  if (f.categories.length > 0 && !(exp.category && f.categories.includes(exp.category))) return false
+  // 募集のカテゴリが1つでも選択中のものに当てはまれば表示
+  if (
+    f.categories.length > 0 &&
+    !resolveCategories(exp.categories, exp.category).some((c) => f.categories.includes(c))
+  )
+    return false
 
   if (f.reward === 'yes') {
     if (!hasReward(exp)) return false

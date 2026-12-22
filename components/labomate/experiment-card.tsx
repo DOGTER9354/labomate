@@ -18,7 +18,7 @@ import {
   Eye,
   AlertCircle,
 } from 'lucide-react'
-import { Experiment, formatYen } from '@/lib/experiments'
+import { Experiment, formatYen, resolveCategories } from '@/lib/experiments'
 import { CategoryBadge } from '@/components/labomate/experiment-badges'
 import { useLanguage } from '@/lib/language-context'
 
@@ -175,7 +175,9 @@ export function ExperimentCard({
               )}
             </Badge>
 
-            {experiment.category && <CategoryBadge category={experiment.category} />}
+            {resolveCategories(experiment.categories, experiment.category).map((c) => (
+              <CategoryBadge key={c} category={c} />
+            ))}
 
             {isLongTerm && (
               <Badge

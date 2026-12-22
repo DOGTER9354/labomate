@@ -43,7 +43,12 @@ import {
   KeyRound,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { CATEGORIES, isExperimentCategory, type ExperimentCategory } from '@/lib/experiments'
+import {
+  CATEGORIES,
+  MAX_CATEGORIES,
+  resolveCategories,
+  type ExperimentCategory,
+} from '@/lib/experiments'
 import { useAuth } from '@/lib/auth-context'
 import { AnalogTimePicker } from '@/components/labomate/analog-time-picker'
 import { SegmentedDatePicker } from '@/components/labomate/segmented-date-picker'
@@ -102,7 +107,7 @@ export function CreateExperimentDialog({
   const [isPrivate, setIsPrivate] = useState<boolean>(false)
   const [title, setTitle] = useState('')
   const [labName, setLabName] = useState('')
-  const [category, setCategory] = useState<ExperimentCategory>('Other')
+  const [categories, setCategories] = useState<ExperimentCategory[]>([])
   const [location, setLocation] = useState('')
   const [durationMins, setDurationMins] = useState('30')
   const [rewardType, setRewardType] = useState('謝礼なし')
@@ -223,7 +228,7 @@ export function CreateExperimentDialog({
       setIsPrivate(Boolean(initialData.is_private || initialData.isPrivate))
       setTitle(initialData.title || '')
       setLabName(initialData.lab_name || initialData.labName || '')
-      setCategory(isExperimentCategory(initialData.category) ? initialData.category : 'Other')
+      setCategories(resolveCategories(initialData.categories, initialData.category))
       setLocation(initialData.location || '')
       setDurationMins(String(initialData.duration_mins || 30))
 
@@ -297,7 +302,7 @@ export function CreateExperimentDialog({
       setIsPrivate(false)
       setTitle('')
       setLabName('')
-      setCategory('Other')
+      setCategories([])
       setLocation('')
       setDurationMins('30')
       setRewardType('謝礼なし')
@@ -328,6 +333,13 @@ export function CreateExperimentDialog({
       setTotalSpots(calculated)
     }
   }, [slots, mode, isTotalManuallyEdited])
+
+  const toggleCategory = (id: ExperimentCategory) => {
+    setCategories((prev) => {
+      if (prev.includes(id)) return prev.filter((c) => c !== id)
+      return prev.length >= MAX_CATEGORIES ? prev : [...prev, id]
+    })
+  }
 
   const handleModeChange = (newMode: 'in-person' | 'online') => {
     setMode(newMode)
@@ -528,10 +540,14 @@ export function CreateExperimentDialog({
             : parsedExpiryHours
           : null
 
+      // 未選択のまま保存した場合は「その他」にする
+      const savedCategories: ExperimentCategory[] = categories.length > 0 ? categories : ['Other']
+
       const experimentPayload: any = {
         title: title.trim(),
         lab_name: labName.trim(),
-        category,
+        category: savedCategories[0], // 1つ目を代表カテゴリとして従来の列にも保存
+        categories: savedCategories,
         format: mode === 'online' ? 'オンライン' : '学内対面',
         location:
           mode === 'online'
@@ -595,6 +611,12 @@ export function CreateExperimentDialog({
 
       let error = await attemptSave(experimentPayload)
 
+      // categories 列が無い環境では、その列だけ外して保存し直す（他の項目は落とさない）
+      if (error && error.message?.includes('categories')) {
+        delete experimentPayload.categories
+        error = await attemptSave(experimentPayload)
+      }
+
       if (error) {
         console.warn('Initial save failed, retrying with core columns:', error)
         const corePayload = { ...experimentPayload }
@@ -605,6 +627,7 @@ export function CreateExperimentDialog({
         delete corePayload.custom_qualifications
         delete corePayload.closing_date
         delete corePayload.category // 列が無い環境でも保存できるように
+        delete corePayload.categories
         delete corePayload.deadline
 
         error = await attemptSave(corePayload)
@@ -981,17 +1004,22 @@ export function CreateExperimentDialog({
 
                 {/* カテゴリ（探す側の表示・今後の絞り込みに使う） */}
                 <div className="space-y-1.5 text-xs">
-                  <Label className="font-bold text-foreground">カテゴリ</Label>
+                  <Label className="font-bold text-foreground">
+                    カテゴリ
+                    <span className="font-normal text-muted-foreground">（最大{MAX_CATEGORIES}つ・未選択は「その他」）</span>
+                  </Label>
                   <div role="group" aria-label="カテゴリ" className="flex flex-wrap gap-1.5">
                     {CATEGORIES.map((c) => {
-                      const active = category === c.id
+                      const active = categories.includes(c.id)
+                      const disabled = !active && categories.length >= MAX_CATEGORIES
                       return (
                         <button
                           key={c.id}
                           type="button"
                           aria-pressed={active}
-                          onClick={() => setCategory(c.id)}
-                          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          disabled={disabled}
+                          onClick={() => toggleCategory(c.id)}
+                          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-40 ${
                             active
                               ? 'border-primary bg-primary text-primary-foreground'
                               : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'
