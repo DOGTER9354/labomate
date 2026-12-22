@@ -426,6 +426,11 @@ export function CreateExperimentDialog({
       return
     }
 
+    if (categories.length === 0) {
+      setErrorMsg('カテゴリを1つ以上選択してください。')
+      return
+    }
+
     if (isLongTerm && !durationSpan.trim()) {
       setErrorMsg('継続実験の実験期間（例：2週間 / 全3回）を入力してください。')
       return
@@ -540,14 +545,11 @@ export function CreateExperimentDialog({
             : parsedExpiryHours
           : null
 
-      // 未選択のまま保存した場合は「その他」にする
-      const savedCategories: ExperimentCategory[] = categories.length > 0 ? categories : ['Other']
-
       const experimentPayload: any = {
         title: title.trim(),
         lab_name: labName.trim(),
-        category: savedCategories[0], // 1つ目を代表カテゴリとして従来の列にも保存
-        categories: savedCategories,
+        category: categories[0], // 1つ目を代表カテゴリとして従来の列にも保存
+        categories,
         format: mode === 'online' ? 'オンライン' : '学内対面',
         location:
           mode === 'online'
@@ -1005,8 +1007,8 @@ export function CreateExperimentDialog({
                 {/* カテゴリ（探す側の表示・今後の絞り込みに使う） */}
                 <div className="space-y-1.5 text-xs">
                   <Label className="font-bold text-foreground">
-                    カテゴリ
-                    <span className="font-normal text-muted-foreground">（最大{MAX_CATEGORIES}つ・未選択は「その他」）</span>
+                    カテゴリ <span className="text-rose-500">*</span>
+                    <span className="font-normal text-muted-foreground">（1〜{MAX_CATEGORIES}つ選択）</span>
                   </Label>
                   <div role="group" aria-label="カテゴリ" className="flex flex-wrap gap-1.5">
                     {CATEGORIES.map((c) => {
