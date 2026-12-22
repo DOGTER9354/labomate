@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -49,6 +49,14 @@ import {
   resolveCategories,
   type ExperimentCategory,
 } from '@/lib/experiments'
+import {
+  BLANK_DRAFT,
+  clearDraft,
+  isBlankDraft,
+  loadDraft,
+  saveDraft,
+  type ExperimentDraft,
+} from '@/lib/experiment-draft'
 import { useAuth } from '@/lib/auth-context'
 import { AnalogTimePicker } from '@/components/labomate/analog-time-picker'
 import { SegmentedDatePicker } from '@/components/labomate/segmented-date-picker'
@@ -90,6 +98,19 @@ export function CreateExperimentDialog({
 }: CreateExperimentDialogProps) {
   const { user } = useAuth()
   const isEditing = Boolean(initialData?.id)
+  const userId = user?.id
+
+  // 下書き（新規作成のみ）。draftReady はフォームの初期化・復元が済んだあとだけ true
+  const [draftReady, setDraftReady] = useState(false)
+  const [draftRestored, setDraftRestored] = useState(false)
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false)
+  const [draftLoading, setDraftLoading] = useState(false)
+  const [savingDraft, setSavingDraft] = useState(false)
+  // 下書きを読み込んだ／保存したあとだけ削除する（読み込みに失敗した空フォームで消さないため）
+  const hasStoredDraft = useRef(false)
+  // DB に保存済みの内容。変化が無いのに書き直すと、別の端末で公開した下書きが復活しうる
+  const syncedDraftJson = useRef<string | null>(null)
+  const restoredSynced = useRef(false)
 
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -190,9 +211,55 @@ export function CreateExperimentDialog({
     return count
   }, [filterPriorKnowledge, filterSameLab, requiredDominantHand, requiredVision, requiredGender, customQualifications])
 
-  useEffect(() => {
-    if (!open) return
+  const applyDraft = (draft: ExperimentDraft) => {
+    setMode(draft.mode)
+    setIsLongTerm(draft.isLongTerm)
+    setDurationSpan(draft.durationSpan)
+    setParticipationFrequency(draft.participationFrequency)
+    setParticipantGuide(draft.participantGuide)
+    setIsPrivate(draft.isPrivate)
+    setTitle(draft.title)
+    setLabName(draft.labName)
+    setCategories(draft.categories)
+    setLocation(draft.location)
+    setDurationMins(draft.durationMins)
+    setRewardType(draft.rewardType)
+    setCustomRewardType(draft.customRewardType)
+    setRewardAmount(draft.rewardAmount)
+    setDescription(draft.description)
+    setSurveyUrl(draft.surveyUrl)
+    setExpiryHours(draft.expiryHours)
+    setHasClosingDate(draft.hasClosingDate)
+    if (draft.hasClosingDate) setOnlineClosingDate(draft.onlineClosingDate)
+    setAllowMultipleSlots(draft.allowMultipleSlots)
+    setRequiresKeioBadge(draft.requiresKeioBadge)
+    setFilterPriorKnowledge(draft.filterPriorKnowledge)
+    setFilterSameLab(draft.filterSameLab)
+    setRequiredDominantHand(draft.requiredDominantHand)
+    setRequiredVision(draft.requiredVision)
+    setRequiredGender(draft.requiredGender)
+    setCustomQualifications(draft.customQualifications)
+    setSlots(draft.slots)
+    setTotalSpots(draft.totalSpots)
+    setIsTotalManuallyEdited(draft.isTotalManuallyEdited)
+    setIsQualificationsExpanded(false)
+  }
 
+  useEffect(() => {
+    setCloseConfirmOpen(false)
+    if (!open) {
+      setDraftReady(false)
+      return
+    }
+
+    let cancelled = false
+    setDraftRestored(false)
+    setDraftReady(false)
+    setDraftLoading(false)
+    setSavingDraft(false)
+    hasStoredDraft.current = false
+    syncedDraftJson.current = null
+    restoredSynced.current = false
     setCreatedShareUrl(null)
     setCopiedLink(false)
     setErrorMsg(null)
@@ -294,38 +361,28 @@ export function CreateExperimentDialog({
       setTotalSpots(Number(initialData.spots_total || initialData.spotsTotal || 0))
       setIsTotalManuallyEdited(true)
     } else {
-      setMode('in-person')
-      setIsLongTerm(false)
-      setDurationSpan('')
-      setParticipationFrequency('')
-      setParticipantGuide('')
-      setIsPrivate(false)
-      setTitle('')
-      setLabName('')
-      setCategories([])
-      setLocation('')
-      setDurationMins('30')
-      setRewardType('謝礼なし')
-      setCustomRewardType('')
-      setRewardAmount('0')
-      setDescription('')
-      setSurveyUrl('')
-      setExpiryHours('24')
-      setHasClosingDate(false)
-      setAllowMultipleSlots(false)
-      setRequiresKeioBadge(true)
-      setFilterPriorKnowledge(false)
-      setFilterSameLab(false)
-      setRequiredDominantHand('any')
-      setRequiredVision('any')
-      setRequiredGender('any')
-      setCustomQualifications([])
-      setSlots([])
-      setTotalSpots(0)
-      setIsTotalManuallyEdited(false)
-      setIsQualificationsExpanded(false)
+      applyDraft(BLANK_DRAFT)
+      if (userId) {
+        // 読み込みが終わるまでフォームを出さない（入力中の内容が上書きされないように）
+        setDraftLoading(true)
+        loadDraft(userId).then((saved) => {
+          if (cancelled) return
+          if (saved) {
+            applyDraft(saved.draft)
+            restoredSynced.current = saved.synced
+            hasStoredDraft.current = true
+            setDraftRestored(true)
+          }
+          setDraftLoading(false)
+          setDraftReady(true)
+        })
+      }
     }
-  }, [open, initialData])
+
+    return () => {
+      cancelled = true
+    }
+  }, [open, initialData, userId])
 
   useEffect(() => {
     if (mode === 'in-person' && !isTotalManuallyEdited) {
@@ -333,6 +390,111 @@ export function CreateExperimentDialog({
       setTotalSpots(calculated)
     }
   }, [slots, mode, isTotalManuallyEdited])
+
+  const currentDraft: ExperimentDraft = {
+    mode,
+    isLongTerm,
+    durationSpan,
+    participationFrequency,
+    participantGuide,
+    isPrivate,
+    title,
+    labName,
+    categories,
+    location,
+    durationMins,
+    rewardType,
+    customRewardType,
+    rewardAmount,
+    description,
+    surveyUrl,
+    expiryHours,
+    hasClosingDate,
+    onlineClosingDate,
+    allowMultipleSlots,
+    requiresKeioBadge,
+    filterPriorKnowledge,
+    filterSameLab,
+    requiredDominantHand,
+    requiredVision,
+    requiredGender,
+    customQualifications,
+    slots,
+    totalSpots,
+    isTotalManuallyEdited,
+  }
+  const draftJson = JSON.stringify(currentDraft)
+
+  // 入力が止まって少ししたら自動保存。再読み込み・タブを閉じる直前にも保存する
+  useEffect(() => {
+    if (!open || !draftReady || !userId) return
+    // 復元した直後の内容は保存済みとみなす
+    if (restoredSynced.current) {
+      restoredSynced.current = false
+      syncedDraftJson.current = draftJson
+    }
+    const persist = () => {
+      if (syncedDraftJson.current === draftJson) return
+      syncedDraftJson.current = null
+      const draft: ExperimentDraft = JSON.parse(draftJson)
+      if (!isBlankDraft(draft)) {
+        hasStoredDraft.current = true
+        saveDraft(userId, draft).then((result) => {
+          if (result === 'synced') syncedDraftJson.current = draftJson
+        })
+      } else if (hasStoredDraft.current) {
+        hasStoredDraft.current = false
+        clearDraft(userId)
+      }
+    }
+    const timer = window.setTimeout(persist, 800)
+    window.addEventListener('pagehide', persist)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pagehide', persist)
+    }
+  }, [open, draftReady, userId, draftJson])
+
+  // ×・Esc・枠外・キャンセル。新規で入力があるときは、保存するか確認する
+  const requestClose = (nextOpen: boolean) => {
+    if (nextOpen) return onOpenChange(true)
+    if (draftReady && !isBlankDraft(currentDraft)) {
+      setCloseConfirmOpen(true)
+      return
+    }
+    if (draftReady && userId && hasStoredDraft.current) clearDraft(userId)
+    onOpenChange(false)
+  }
+
+  const closeWithDraft = async (keep: boolean) => {
+    if (!userId) return
+    setDraftReady(false) // 自動保存を止める
+    if (!keep) {
+      clearDraft(userId)
+    } else {
+      setSavingDraft(true)
+      const result = await saveDraft(userId, currentDraft)
+      setSavingDraft(false)
+      if (result === 'failed') {
+        setDraftReady(true)
+        setCloseConfirmOpen(false)
+        setErrorMsg('下書きを保存できませんでした。通信環境を確認してください。')
+        return
+      }
+      if (result === 'local') {
+        alert('サーバーに保存できなかったため、この端末にだけ下書きを保存しました。')
+      }
+    }
+    setCloseConfirmOpen(false)
+    onOpenChange(false)
+  }
+
+  const handleDiscardDraft = () => {
+    if (userId) clearDraft(userId)
+    applyDraft(BLANK_DRAFT)
+    setDraftRestored(false)
+    setErrorMsg(null)
+  }
 
   const toggleCategory = (id: ExperimentCategory) => {
     setCategories((prev) => {
@@ -641,6 +803,12 @@ export function CreateExperimentDialog({
 
       if (error) throw error
 
+      // 公開できたら下書きは不要
+      if (!isEditing && userId) {
+        clearDraft(userId)
+        setDraftReady(false)
+      }
+
       if (onSuccess) {
         onSuccess()
       }
@@ -674,7 +842,7 @@ export function CreateExperimentDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={requestClose}>
         <DialogContent
           style={{ maxWidth: '840px', width: '92vw' }}
           className="max-h-[90dvh] overflow-y-auto p-5 sm:p-7"
@@ -724,7 +892,7 @@ export function CreateExperimentDialog({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => onOpenChange(false)}
+                  onClick={() => requestClose(false)}
                   className="h-9 px-6 text-xs font-bold"
                 >
                   閉じる
@@ -749,7 +917,34 @@ export function CreateExperimentDialog({
                 </DialogDescription>
               </DialogHeader>
 
-              <form onSubmit={handlePreSubmit} className="space-y-5 pt-1">
+              {draftRestored && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
+                  <span className="text-foreground">
+                    前回の下書きを復元しました。日程や締切日が過ぎていないか確認してください。
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDiscardDraft}
+                    className="h-7 shrink-0 text-[11px]"
+                  >
+                    最初から作る
+                  </Button>
+                </div>
+              )}
+
+              {draftLoading && (
+                <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" />
+                  <span>下書きを確認しています…</span>
+                </div>
+              )}
+
+              <form
+                onSubmit={handlePreSubmit}
+                className={draftLoading ? 'hidden' : 'space-y-5 pt-1'}
+              >
                 {/* ① 実施形式選択（対面 / オンライン） */}
                 <div className="space-y-1.5">
                   <Label className="text-[11px] text-muted-foreground font-bold">
@@ -1782,7 +1977,7 @@ export function CreateExperimentDialog({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => onOpenChange(false)}
+                    onClick={() => requestClose(false)}
                     className="text-xs h-9 px-4"
                   >
                     キャンセル
@@ -1807,6 +2002,42 @@ export function CreateExperimentDialog({
             </>
           )}
         </DialogContent>
+
+        {/* 閉じる前の下書き保存確認（親の「枠外クリック」扱いにならないよう入れ子にする） */}
+        <Dialog open={closeConfirmOpen} onOpenChange={setCloseConfirmOpen}>
+          <DialogContent className="max-w-sm p-5">
+            <DialogTitle className="text-base font-bold text-foreground">
+              今の下書きを保存しますか？
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              保存すると、次に新規募集を開いたときに続きから入力できます（同じアカウントなら別の端末でも再開できます）。保存しない場合、下書きは削除されます。
+            </DialogDescription>
+            <div className="flex flex-col gap-2 pt-2">
+              <Button type="button" size="sm" disabled={savingDraft} onClick={() => closeWithDraft(true)} className="h-9 text-xs font-bold">
+                {savingDraft ? '保存中…' : '保存して閉じる'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={savingDraft}
+                onClick={() => closeWithDraft(false)}
+                className="h-9 text-xs text-destructive"
+              >
+                保存せずに閉じる
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setCloseConfirmOpen(false)}
+                className="h-9 text-xs"
+              >
+                編集に戻る
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </Dialog>
 
       {/* 推奨事前知識フィルターOFF時の確認ダイアログ */}
