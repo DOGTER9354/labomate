@@ -23,6 +23,8 @@ import { Badge } from '@/components/ui/badge'
 import { useLanguage } from '@/lib/language-context'
 import { supabase } from '@/lib/supabase'
 import { CreateExperimentDialog } from '@/components/labomate/create-experiment-dialog'
+import { resolveImagePaths } from '@/lib/experiments'
+import { removeUnusedImages } from '@/lib/experiment-images'
 import { useAuth } from '@/lib/auth-context'
 import { AuthGuardDialog } from '@/components/labomate/auth-guard-dialog'
 import { RosterDialog } from '@/components/labomate/roster-dialog'
@@ -156,6 +158,9 @@ export default function ManagePage() {
         .eq('created_by', user.id)
 
       if (dbError) throw dbError
+
+      const deleted = myExperiments.find((exp) => exp.id === deletingId)
+      removeUnusedImages(user.id, resolveImagePaths(deleted?.image_paths))
 
       await supabase
         .from('applications')

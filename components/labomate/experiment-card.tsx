@@ -19,6 +19,7 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import { Experiment, formatYen, resolveCategories } from '@/lib/experiments'
+import { experimentImageUrl } from '@/lib/experiment-images'
 import { CategoryBadge } from '@/components/labomate/experiment-badges'
 import { useLanguage } from '@/lib/language-context'
 
@@ -160,6 +161,15 @@ export function ExperimentCard({
       }`}
     >
       <div className="space-y-3">
+        {experiment.imagePaths?.[0] && (
+          <img
+            src={experimentImageUrl(experiment.imagePaths[0])}
+            alt=""
+            loading="lazy"
+            className="aspect-video w-full rounded-xl border bg-muted object-cover"
+          />
+        )}
+
         {/* カード上部バッジ群 */}
         <div className="flex items-center justify-between gap-1.5 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">

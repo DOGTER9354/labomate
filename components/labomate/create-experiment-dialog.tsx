@@ -47,8 +47,11 @@ import {
   CATEGORIES,
   MAX_CATEGORIES,
   resolveCategories,
+  resolveImagePaths,
   type ExperimentCategory,
 } from '@/lib/experiments'
+import { removeUnusedImages } from '@/lib/experiment-images'
+import { ExperimentImagePicker } from '@/components/labomate/experiment-image-picker'
 import {
   BLANK_DRAFT,
   clearDraft,
@@ -130,6 +133,10 @@ export function CreateExperimentDialog({
   const [labName, setLabName] = useState('')
   const [categories, setCategories] = useState<ExperimentCategory[]>([])
   const [location, setLocation] = useState('')
+  const [imagePaths, setImagePaths] = useState<string[]>([])
+  const [uploadingImages, setUploadingImages] = useState(false)
+  // このフォームで扱った画像（読み込んだ＋追加した）。使われなくなった分をあとで削除する
+  const knownImagePaths = useRef(new Set<string>())
   const [durationMins, setDurationMins] = useState('30')
   const [rewardType, setRewardType] = useState('謝礼なし')
   const [customRewardType, setCustomRewardType] = useState('')
@@ -225,6 +232,8 @@ export function CreateExperimentDialog({
     setDurationMins(draft.durationMins)
     setRewardType(draft.rewardType)
     setCustomRewardType(draft.customRewardType)
+    setImagePaths(draft.imagePaths)
+    draft.imagePaths.forEach((p) => knownImagePaths.current.add(p))
     setRewardAmount(draft.rewardAmount)
     setDescription(draft.description)
     setSurveyUrl(draft.surveyUrl)
@@ -260,6 +269,8 @@ export function CreateExperimentDialog({
     hasStoredDraft.current = false
     syncedDraftJson.current = null
     restoredSynced.current = false
+    knownImagePaths.current = new Set()
+    setUploadingImages(false)
     setCreatedShareUrl(null)
     setCopiedLink(false)
     setErrorMsg(null)
@@ -296,6 +307,9 @@ export function CreateExperimentDialog({
       setTitle(initialData.title || '')
       setLabName(initialData.lab_name || initialData.labName || '')
       setCategories(resolveCategories(initialData.categories, initialData.category))
+      const initialImages = resolveImagePaths(initialData.image_paths)
+      setImagePaths(initialImages)
+      initialImages.forEach((p) => knownImagePaths.current.add(p))
       setLocation(initialData.location || '')
       setDurationMins(String(initialData.duration_mins || 30))
 
@@ -401,6 +415,7 @@ export function CreateExperimentDialog({
     title,
     labName,
     categories,
+    imagePaths,
     location,
     durationMins,
     rewardType,
@@ -456,13 +471,29 @@ export function CreateExperimentDialog({
   }, [open, draftReady, userId, draftJson])
 
   // ×・Esc・枠外・キャンセル。新規で入力があるときは、保存するか確認する
+  // keep に含まれず、どの募集にも使われていない画像を削除する
+  const cleanupImages = (keep: string[] = []) => {
+    if (!userId) return
+    removeUnusedImages(
+      userId,
+      Array.from(knownImagePaths.current).filter((p) => !keep.includes(p))
+    )
+  }
+
   const requestClose = (nextOpen: boolean) => {
     if (nextOpen) return onOpenChange(true)
+    // 保存中に閉じると、これから使う画像を「未使用」として消してしまう
+    if (loading) return
+    if (uploadingImages) {
+      setErrorMsg('画像の追加が終わるまでお待ちください。')
+      return
+    }
     if (draftReady && !isBlankDraft(currentDraft)) {
       setCloseConfirmOpen(true)
       return
     }
     if (draftReady && userId && hasStoredDraft.current) clearDraft(userId)
+    if (!createdShareUrl) cleanupImages()
     onOpenChange(false)
   }
 
@@ -471,6 +502,7 @@ export function CreateExperimentDialog({
     setDraftReady(false) // 自動保存を止める
     if (!keep) {
       clearDraft(userId)
+      cleanupImages()
     } else {
       setSavingDraft(true)
       const result = await saveDraft(userId, currentDraft)
@@ -481,6 +513,7 @@ export function CreateExperimentDialog({
         setErrorMsg('下書きを保存できませんでした。通信環境を確認してください。')
         return
       }
+      cleanupImages(imagePaths)
       if (result === 'local') {
         alert('サーバーに保存できなかったため、この端末にだけ下書きを保存しました。')
       }
@@ -491,6 +524,7 @@ export function CreateExperimentDialog({
 
   const handleDiscardDraft = () => {
     if (userId) clearDraft(userId)
+    cleanupImages()
     applyDraft(BLANK_DRAFT)
     setDraftRestored(false)
     setErrorMsg(null)
@@ -577,6 +611,11 @@ export function CreateExperimentDialog({
   const handlePreSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
+
+    if (uploadingImages) {
+      setErrorMsg('画像の追加が終わるまでお待ちください。')
+      return
+    }
 
     if (!title.trim()) {
       setErrorMsg('実験タイトルを入力してください。')
@@ -743,6 +782,10 @@ export function CreateExperimentDialog({
         custom_qualifications: customQualifications,
         slots: formattedSlots,
       }
+      // 画像を使わない募集では列を送らない（image_paths 列が無くても保存できるように）
+      if (imagePaths.length > 0 || resolveImagePaths(initialData?.image_paths).length > 0) {
+        experimentPayload.image_paths = imagePaths
+      }
 
       let savedRecordId: string | null = isEditing ? String(initialData.id) : null
 
@@ -808,6 +851,8 @@ export function CreateExperimentDialog({
         clearDraft(userId)
         setDraftReady(false)
       }
+
+      cleanupImages(imagePaths)
 
       if (onSuccess) {
         onSuccess()
@@ -927,6 +972,7 @@ export function CreateExperimentDialog({
                     variant="outline"
                     size="sm"
                     onClick={handleDiscardDraft}
+                    disabled={uploadingImages}
                     className="h-7 shrink-0 text-[11px]"
                   >
                     最初から作る
@@ -1147,6 +1193,15 @@ export function CreateExperimentDialog({
                     className="w-full rounded-md border border-input bg-background p-2.5 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring resize-none"
                   />
                 </div>
+
+                <ExperimentImagePicker
+                  userId={userId}
+                  paths={imagePaths}
+                  onChange={setImagePaths}
+                  onUploaded={(path) => knownImagePaths.current.add(path)}
+                  uploading={uploadingImages}
+                  onUploadingChange={setUploadingImages}
+                />
 
                 {/* 研究室名 & 実施場所 / 回答URL */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -1985,7 +2040,7 @@ export function CreateExperimentDialog({
                   <Button
                     type="submit"
                     size="sm"
-                    disabled={loading || totalSpots <= 0}
+                    disabled={loading || uploadingImages || totalSpots <= 0}
                     className="text-xs font-bold gap-1.5 bg-primary text-primary-foreground min-w-32 h-9 px-4"
                   >
                     {loading && <Loader2 className="size-3.5 animate-spin" />}

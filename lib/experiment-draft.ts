@@ -3,7 +3,7 @@
 // 通信できないとき・テーブルが無いときのために、ブラウザ（localStorage）にも控えを持つ。
 // experiments テーブルには入れない（非公開の募集もクライアントに読み込まれるため）。
 import { supabase } from '@/lib/supabase'
-import { isExperimentCategory, type ExperimentCategory } from '@/lib/experiments'
+import { isExperimentCategory, resolveImagePaths, type ExperimentCategory } from '@/lib/experiments'
 
 export interface ExperimentDraft {
   mode: 'in-person' | 'online'
@@ -15,6 +15,7 @@ export interface ExperimentDraft {
   title: string
   labName: string
   categories: ExperimentCategory[]
+  imagePaths: string[]
   location: string
   durationMins: string
   rewardType: string
@@ -49,6 +50,7 @@ export const BLANK_DRAFT: ExperimentDraft = {
   title: '',
   labName: '',
   categories: [],
+  imagePaths: [],
   location: '',
   durationMins: '30',
   rewardType: '謝礼なし',
@@ -94,6 +96,7 @@ function sanitizeDraft(value: any): ExperimentDraft | null {
     }
   }
   draft.categories = draft.categories.filter(isExperimentCategory)
+  draft.imagePaths = resolveImagePaths(draft.imagePaths)
   draft.customQualifications = draft.customQualifications.filter((q: unknown) => typeof q === 'string')
   draft.slots = draft.slots.filter((s: any) => s && typeof s.time === 'string')
   return draft

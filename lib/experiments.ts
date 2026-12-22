@@ -46,6 +46,17 @@ export function resolveCategories(categories: unknown, category: unknown): Exper
   return isExperimentCategory(category) ? [category] : []
 }
 
+/** 1つの募集に付けられる画像の上限 */
+export const MAX_IMAGES = 10
+
+/** experiments.image_paths から、自分たちの形式のパスだけを取り出す（外部の URL は通さない） */
+export function resolveImagePaths(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((p): p is string => typeof p === 'string' && /^[\w-]+\/[\w-]+\.jpg$/.test(p))
+    .slice(0, MAX_IMAGES)
+}
+
 export interface TimeSlot {
   id: string
   date: string
@@ -60,6 +71,8 @@ export interface Experiment {
   /** 代表カテゴリ（categories の1つ目） */
   category: ExperimentCategory
   categories?: ExperimentCategory[]
+  /** Storage の画像パス。1枚目が表紙 */
+  imagePaths?: string[]
   department: string
   location: string
   mode: 'in-person' | 'online'

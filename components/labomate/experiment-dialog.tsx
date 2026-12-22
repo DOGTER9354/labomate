@@ -47,6 +47,7 @@ import {
   Copy,
 } from 'lucide-react'
 import { Experiment } from '@/lib/experiments'
+import { experimentImageUrl } from '@/lib/experiment-images'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth-context'
 import { verifyAcademicEmail } from '@/lib/academic-auth'
@@ -873,6 +874,34 @@ export function ExperimentDialog({
           <DialogDescription className="text-xs text-muted-foreground whitespace-pre-wrap">
             {experiment.description || '参加条件・注意事項を確認の上、手順に沿って応募・参加してください。'}
           </DialogDescription>
+
+          {experiment.imagePaths && experiment.imagePaths.length > 0 && (
+            <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pt-1">
+              {experiment.imagePaths.map((path, index) => (
+                <a
+                  key={path}
+                  href={experimentImageUrl(path)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`relative aspect-4/3 shrink-0 snap-start overflow-hidden rounded-xl border bg-muted ${
+                    experiment.imagePaths!.length > 1 ? 'w-[85%]' : 'w-full'
+                  }`}
+                >
+                  <img
+                    src={experimentImageUrl(path)}
+                    alt={`募集画像 ${index + 1}`}
+                    loading="lazy"
+                    className="size-full object-contain"
+                  />
+                  {experiment.imagePaths!.length > 1 && (
+                    <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] text-white">
+                      {index + 1} / {experiment.imagePaths!.length}
+                    </span>
+                  )}
+                </a>
+              ))}
+            </div>
+          )}
         </DialogHeader>
 
         {appliedSuccess ? (

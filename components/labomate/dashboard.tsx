@@ -51,6 +51,7 @@ import {
   EXPERIMENTS,
   formatYen,
   resolveCategories,
+  resolveImagePaths,
   type Experiment,
   type ExperimentCategory,
 } from '@/lib/experiments'
@@ -389,6 +390,8 @@ export function Dashboard() {
             title: item.title || '無題の実験',
             category: categories[0],
             categories,
+            imagePaths: resolveImagePaths(item.image_paths),
+            image_paths: resolveImagePaths(item.image_paths),
             department: item.department || item.field || '認知科学研究室',
             labName: item.lab_name || item.lab || '青山研究室',
             professor: item.professor || '指導教員',
