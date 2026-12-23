@@ -18,6 +18,7 @@ import {
   Clock,
   Timer,
   CalendarRange,
+  CalendarPlus,
   KeyRound,
   ShieldCheck,
   CheckCircle2,
@@ -50,6 +51,8 @@ import { Experiment } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
 import { supabase } from '@/lib/supabase'
 import { normalizeCompletionCode } from '@/lib/completion-code'
+import { googleCalendarUrl } from '@/lib/calendar-export'
+import { buildCalendarEvents } from '@/components/labomate/participant-calendar'
 import { useAuth } from '@/lib/auth-context'
 import { verifyAcademicEmail } from '@/lib/academic-auth'
 
@@ -181,6 +184,8 @@ export function ExperimentDialog({
   const [loading, setLoading] = useState(false)
   const [appliedSuccess, setAppliedSuccess] = useState(false)
   const [successMessage, setSuccessMessage] = useState('応募が完了しました！')
+  // 予約完了画面に出す「Googleカレンダーに追加」のURL（日時がない予約は null）
+  const [calendarUrl, setCalendarUrl] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [copiedShareUrl, setCopiedShareUrl] = useState(false)
   const [copiedGuide, setCopiedGuide] = useState(false)
@@ -353,6 +358,7 @@ export function ExperimentDialog({
       setSelectedSlotId(null)
       setErrorMessage(null)
       setAppliedSuccess(false)
+      setCalendarUrl(null)
       setHasOpenedForm(false)
       setHasSubmittedSurvey(false)
       setCompletionCode('')
@@ -637,6 +643,8 @@ export function ExperimentDialog({
     }
 
     setLoading(true)
+    setCalendarUrl(null)
+    let nextCalendarUrl: string | null = null
 
     try {
       if (!hasExistingRealName) {
@@ -760,6 +768,26 @@ export function ExperimentDialog({
           console.warn('DB update catch:', slotUpdateErr)
         }
 
+        // 対面は予約した日時、オンラインは回答締切を予定にする（継続実験・期限なしは対象外）
+        if (!isLongTerm) {
+          const [event] = buildCalendarEvents(
+            [
+              {
+                id: 'new',
+                experiment_id: String(experiment.id),
+                experiment_title: experiment.title,
+                slot_time: slotTimeText,
+                status: nextStatus,
+                applied_at: applyPayload.applied_at,
+              },
+            ],
+            [experiment],
+            () => isOnline,
+            '締切'
+          )
+          if (event) nextCalendarUrl = googleCalendarUrl(event)
+        }
+
         if (isLongTerm) {
           setSuccessMessage('継続実験への参加登録が完了しました！参加者限定案内が開示されました。')
         } else if (isOnline) {
@@ -773,11 +801,15 @@ export function ExperimentDialog({
         onConfirm(experiment.id, isOnline ? 'online_survey' : (selectedSlotId || ''))
       }
 
+      setCalendarUrl(nextCalendarUrl)
       setAppliedSuccess(true)
-      setTimeout(() => {
-        setAppliedSuccess(false)
-        onOpenChange(false)
-      }, 1600)
+      // 追加ボタンを出すときは、押せるように自動では閉じない
+      if (!nextCalendarUrl) {
+        setTimeout(() => {
+          setAppliedSuccess(false)
+          onOpenChange(false)
+        }, 1600)
+      }
     } catch (err: any) {
       console.error('Apply error:', err)
       setErrorMessage(err.message || '処理に失敗しました。')
@@ -972,6 +1004,22 @@ export function ExperimentDialog({
               <CheckCircle2 className="size-8" />
             </div>
             <p className="text-base font-bold text-foreground">{successMessage}</p>
+            {calendarUrl && (
+              <div className="flex flex-col items-center gap-2 pt-3">
+                <a
+                  href={calendarUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  <CalendarPlus className="size-4" />
+                  <span>{isOnline ? '回答締切をGoogleカレンダーに追加' : 'Googleカレンダーに追加'}</span>
+                </a>
+                <Button variant="ghost" size="sm" onClick={handleClose} className="text-xs">
+                  閉じる
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-4 pt-2">
