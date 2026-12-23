@@ -49,6 +49,7 @@ import {
 import { Experiment } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
 import { supabase } from '@/lib/supabase'
+import { normalizeCompletionCode } from '@/lib/completion-code'
 import { useAuth } from '@/lib/auth-context'
 import { verifyAcademicEmail } from '@/lib/academic-auth'
 
@@ -191,6 +192,10 @@ export function ExperimentDialog({
 
   const [hasOpenedForm, setHasOpenedForm] = useState(false)
   const [hasSubmittedSurvey, setHasSubmittedSurvey] = useState(false)
+  const [completionCode, setCompletionCode] = useState('')
+  // null は確認中（確認できないうちは完了を記録させない）
+  const [requiresCode, setRequiresCode] = useState<boolean | null>(null)
+  const [codeCheckFailed, setCodeCheckFailed] = useState(false)
 
   const [realNameNative, setRealNameNative] = useState('')
   const [realNameEnglish, setRealNameEnglish] = useState('')
@@ -212,6 +217,31 @@ export function ExperimentDialog({
     }, 1000)
     return () => clearInterval(timer)
   }, [open, existingOnlineApp])
+
+  // 一覧の読み込み後にコードが設定されることがあるので、開くたびに確認する
+  useEffect(() => {
+    if (!open || !experiment) return
+    let cancelled = false
+    setRequiresCode(null)
+    setCodeCheckFailed(false)
+    supabase
+      .from('experiments')
+      .select('has_completion_code')
+      .eq('id', experiment.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error) {
+          console.error('Failed to check completion code setting:', error)
+          setCodeCheckFailed(true)
+          return
+        }
+        setRequiresCode(Boolean(data?.has_completion_code))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, experiment])
 
   useEffect(() => {
     if (!open || !user || !experiment) return
@@ -325,6 +355,7 @@ export function ExperimentDialog({
       setAppliedSuccess(false)
       setHasOpenedForm(false)
       setHasSubmittedSurvey(false)
+      setCompletionCode('')
       setCheckedAgreements({})
       setIsConditionsExpanded(true)
       setCopiedShareUrl(false)
@@ -586,7 +617,12 @@ export function ExperimentDialog({
       }
     }
 
-    if (isOnline && !isLongTerm && isOnlineReserved) {
+    if (isOnline && !isLongTerm && isOnlineReserved && requiresCode) {
+      if (!normalizeCompletionCode(completionCode)) {
+        setErrorMessage('フォーム送信後に表示される完了コードを入力してください。')
+        return
+      }
+    } else if (isOnline && !isLongTerm && isOnlineReserved) {
       if (!hasOpenedForm) {
         setErrorMessage('先に「回答フォームを開く」ボタンから外部フォームで回答を行ってください。')
         return
@@ -619,7 +655,26 @@ export function ExperimentDialog({
       const selectedSlot = experiment.slots?.find((s) => String(s.id) === String(selectedSlotId))
       const slotTimeText = isOnline ? 'オンライン回答' : (selectedSlot?.time || '日時指定なし')
 
-      if (isOnline && !isLongTerm && isOnlineReserved && existingOnlineApp) {
+      if (isOnline && !isLongTerm && isOnlineReserved && existingOnlineApp && requiresCode) {
+        const { data: sessionData } = await supabase.auth.getSession()
+        const res = await fetch('/api/experiments/complete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionData.session?.access_token ?? ''}`,
+          },
+          body: JSON.stringify({
+            applicationId: existingOnlineApp.id,
+            code: completionCode,
+            nameNative: cleanNative,
+            nameEnglish: cleanEnglish,
+          }),
+        })
+        const result = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(result.error || '回答完了の記録に失敗しました。')
+
+        setSuccessMessage('アンケート回答の提出を記録しました！マイページの履歴に保存されました。')
+      } else if (isOnline && !isLongTerm && isOnlineReserved && existingOnlineApp) {
         const { error: updateErr } = await supabase
           .from('applications')
           .update({
@@ -737,6 +792,7 @@ export function ExperimentDialog({
     setAppliedSuccess(false)
     setHasOpenedForm(false)
     setHasSubmittedSurvey(false)
+    setCompletionCode('')
   }
 
   const rewardType = expAny.rewardType || expAny.reward_type || (expAny.reward?.includes('¥') ? '現金' : '謝礼あり')
@@ -786,7 +842,13 @@ export function ExperimentDialog({
       : expAny.duration || '約30分'
 
   const isOnlineSubmitDisabled =
-    isOnline && !isLongTerm && isOnlineReserved && (!hasOpenedForm || !hasSubmittedSurvey)
+    isOnline &&
+    !isLongTerm &&
+    isOnlineReserved &&
+    (requiresCode === null ||
+      (requiresCode
+        ? !normalizeCompletionCode(completionCode)
+        : !hasOpenedForm || !hasSubmittedSurvey))
 
   const isBlockedGeneral =
     isBlockedBySingleSlotRule ||
@@ -1412,7 +1474,9 @@ export function ExperimentDialog({
                       </h3>
                       <p className="text-[11px] text-muted-foreground">
                         {isOnlineReserved
-                          ? '枠を確保済みです。回答完了後に送信確認をチェックして記録してください。'
+                          ? requiresCode
+                            ? '枠を確保済みです。回答後に表示される完了コードを入力して記録してください。'
+                            : '枠を確保済みです。回答完了後に送信確認をチェックして記録してください。'
                           : 'まず枠を確保（仮押さえ）します。回答中に他の人に枠を取られる心配はありません。'}
                       </p>
                     </div>
@@ -1497,6 +1561,36 @@ export function ExperimentDialog({
                         )}
                       </div>
 
+                      {requiresCode === null ? (
+                      <div className="p-3.5 rounded-xl border bg-card text-[11px] text-muted-foreground flex items-center gap-1.5">
+                        {codeCheckFailed ? (
+                          <span className="text-destructive">回答の確認方法を読み込めませんでした。ページを再読み込みしてください。</span>
+                        ) : (
+                          <>
+                            <Loader2 className="size-3.5 animate-spin" />
+                            <span>確認中...</span>
+                          </>
+                        )}
+                      </div>
+                      ) : requiresCode ? (
+                      <div className="p-3.5 rounded-xl border bg-card space-y-2">
+                        <Label htmlFor="completion-code" className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                          <CheckSquare className="size-3.5 text-primary" />
+                          <span>ステップ 2: 完了コードを入力</span>
+                        </Label>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          フォームを送信すると表示される画面に、完了コードが書かれています。
+                        </p>
+                        <Input
+                          id="completion-code"
+                          value={completionCode}
+                          onChange={(e) => setCompletionCode(e.target.value)}
+                          autoComplete="off"
+                          placeholder="完了コード"
+                          className="text-xs font-mono"
+                        />
+                      </div>
+                      ) : (
                       <div className={`p-3.5 rounded-xl border transition-all ${
                         !hasOpenedForm
                           ? 'opacity-50 bg-muted/20 border-border cursor-not-allowed'
@@ -1523,6 +1617,7 @@ export function ExperimentDialog({
                           </div>
                         </label>
                       </div>
+                      )}
                     </div>
                   ) : (
                     <div className="p-3.5 rounded-xl border border-primary/20 bg-primary/5 flex items-start gap-2.5 text-xs">

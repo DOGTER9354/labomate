@@ -60,6 +60,12 @@ import {
   saveDraft,
   type ExperimentDraft,
 } from '@/lib/experiment-draft'
+import {
+  COMPLETION_CODE_MAX,
+  COMPLETION_CODE_MIN,
+  generateCompletionCode,
+  normalizeCompletionCode,
+} from '@/lib/completion-code'
 import { useAuth } from '@/lib/auth-context'
 import { AnalogTimePicker } from '@/components/labomate/analog-time-picker'
 import { SegmentedDatePicker } from '@/components/labomate/segmented-date-picker'
@@ -143,6 +149,10 @@ export function CreateExperimentDialog({
   const [rewardAmount, setRewardAmount] = useState('0')
   const [description, setDescription] = useState('')
   const [surveyUrl, setSurveyUrl] = useState('')
+  const [completionCode, setCompletionCode] = useState('')
+  // 編集中の募集に、すでに完了コードがあるか（あれば空にできない）
+  const [hasSavedCode, setHasSavedCode] = useState(false)
+  const [copiedCode, setCopiedCode] = useState(false)
   const [expiryHours, setExpiryHours] = useState('24')
 
   const [onlineClosingDate, setOnlineClosingDate] = useState<string>('')
@@ -237,6 +247,7 @@ export function CreateExperimentDialog({
     setRewardAmount(draft.rewardAmount)
     setDescription(draft.description)
     setSurveyUrl(draft.surveyUrl)
+    setCompletionCode(draft.completionCode)
     setExpiryHours(draft.expiryHours)
     setHasClosingDate(draft.hasClosingDate)
     if (draft.hasClosingDate) setOnlineClosingDate(draft.onlineClosingDate)
@@ -325,6 +336,20 @@ export function CreateExperimentDialog({
       setRewardAmount(String(initialData.reward_amount ?? '0'))
       setDescription(initialData.description || '')
       setSurveyUrl(initialData.survey_url || '')
+      setCompletionCode('')
+      setHasSavedCode(Boolean(initialData.has_completion_code))
+      if (initialData.id) {
+        supabase
+          .from('experiment_completion_codes')
+          .select('code')
+          .eq('experiment_id', String(initialData.id))
+          .maybeSingle()
+          .then(({ data }) => {
+            if (cancelled || !data?.code) return
+            setHasSavedCode(true)
+            setCompletionCode((current) => current || data.code)
+          })
+      }
       setExpiryHours(
         initialData.expiry_hours !== null && initialData.expiry_hours !== undefined
           ? String(initialData.expiry_hours)
@@ -376,6 +401,7 @@ export function CreateExperimentDialog({
       setIsTotalManuallyEdited(true)
     } else {
       applyDraft(BLANK_DRAFT)
+      setHasSavedCode(false)
       if (userId) {
         // 読み込みが終わるまでフォームを出さない（入力中の内容が上書きされないように）
         setDraftLoading(true)
@@ -423,6 +449,7 @@ export function CreateExperimentDialog({
     rewardAmount,
     description,
     surveyUrl,
+    completionCode,
     expiryHours,
     hasClosingDate,
     onlineClosingDate,
@@ -439,6 +466,38 @@ export function CreateExperimentDialog({
     isTotalManuallyEdited,
   }
   const draftJson = JSON.stringify(currentDraft)
+
+  // 単発のオンライン回答だけが対象。以前からあるコードなしの募集は、編集時は任意のまま
+  const usesCompletionCode = mode === 'online' && !isLongTerm
+  const isCodeRequired = usesCompletionCode && (!isEditing || hasSavedCode)
+
+  // 新規募集には自動でコードを入れる（下書きの読み込みが終わってから）
+  useEffect(() => {
+    if (open && draftReady && !isEditing && usesCompletionCode && !completionCode) {
+      setCompletionCode(generateCompletionCode())
+    }
+  }, [open, draftReady, isEditing, usesCompletionCode, completionCode])
+
+  const handleIssueCode = () => {
+    if (
+      hasSavedCode &&
+      !window.confirm('コードを作り直すと、Googleフォームの確認メッセージも書き換える必要があります。作り直しますか？')
+    ) {
+      return
+    }
+    setCompletionCode(generateCompletionCode())
+    setCopiedCode(false)
+  }
+
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(`CoLaboの完了コード：${completionCode}`)
+      setCopiedCode(true)
+      setTimeout(() => setCopiedCode(false), 2500)
+    } catch (e) {
+      console.error('Copy failed:', e)
+    }
+  }
 
   // 入力が止まって少ししたら自動保存。再読み込み・タブを閉じる直前にも保存する
   useEffect(() => {
@@ -654,6 +713,18 @@ export function CreateExperimentDialog({
       return
     }
 
+    if (usesCompletionCode) {
+      const code = normalizeCompletionCode(completionCode)
+      if (!code && isCodeRequired) {
+        setErrorMsg('完了コードを発行してください。')
+        return
+      }
+      if (code && (code.length < COMPLETION_CODE_MIN || code.length > COMPLETION_CODE_MAX)) {
+        setErrorMsg(`完了コードは${COMPLETION_CODE_MIN}〜${COMPLETION_CODE_MAX}文字で入力してください。`)
+        return
+      }
+    }
+
     if (mode === 'in-person') {
       if (rewardType === 'その他' && !customRewardType.trim()) {
         setErrorMsg('謝礼種別で「その他」を選択した場合は、謝礼の詳細を入力してください。')
@@ -845,6 +916,33 @@ export function CreateExperimentDialog({
       }
 
       if (error) throw error
+
+      // 完了コードは参加者に読まれないよう、募集とは別の表に保存する
+      const code = usesCompletionCode ? normalizeCompletionCode(completionCode) : ''
+      if (savedRecordId && code) {
+        const { error: codeError } = await supabase
+          .from('experiment_completion_codes')
+          .upsert({ experiment_id: savedRecordId, code, updated_at: new Date().toISOString() })
+        if (codeError) {
+          console.error('Save completion code error:', codeError)
+          // 新規募集がコードなしのまま公開されないように取り消す
+          if (!isEditing) {
+            const { data: removed } = await supabase
+              .from('experiments')
+              .delete()
+              .eq('id', savedRecordId)
+              .select('id')
+            if (!removed?.length) {
+              throw new Error(
+                '完了コードを保存できませんでした。募集はコードなしで公開されています。もう一度投稿せず、募集管理から編集してコードを設定してください。'
+              )
+            }
+          }
+          throw new Error('完了コードの保存に失敗しました。もう一度お試しください。')
+        }
+      } else if (savedRecordId && !usesCompletionCode && hasSavedCode) {
+        await supabase.from('experiment_completion_codes').delete().eq('experiment_id', savedRecordId)
+      }
 
       // 公開できたら下書きは不要
       if (!isEditing && userId) {
@@ -1253,6 +1351,46 @@ export function CreateExperimentDialog({
                     </div>
                   )}
                 </div>
+
+                {usesCompletionCode && (
+                  <div className="space-y-1.5 text-xs">
+                    <Label className="font-bold text-foreground flex items-center gap-1">
+                      <span>完了コード（合言葉）</span>
+                      {isCodeRequired ? (
+                        <span className="text-rose-500">*</span>
+                      ) : (
+                        <span className="font-normal text-muted-foreground">（任意）</span>
+                      )}
+                    </Label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {completionCode ? (
+                        <>
+                          <span className="rounded-lg border bg-muted/30 px-3 py-2 text-base font-mono font-bold tracking-widest text-foreground">
+                            {completionCode}
+                          </span>
+                          <Button type="button" size="sm" variant="outline" onClick={handleCopyCode} className="h-8 text-xs">
+                            {copiedCode ? 'コピーしました' : 'コピー'}
+                          </Button>
+                          <Button type="button" size="sm" variant="ghost" onClick={handleIssueCode} className="h-8 text-xs">
+                            作り直す
+                          </Button>
+                        </>
+                      ) : (
+                        <Button type="button" size="sm" variant="outline" onClick={handleIssueCode} className="h-8 text-xs">
+                          コードを発行する
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      参加者は、このコードを入力しないと「回答完了」にできません。「コピー」を押して、Googleフォームの「設定」→「プレゼンテーション」→「確認メッセージ」に貼り付けてください。
+                    </p>
+                    {isEditing && !hasSavedCode && (
+                      <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed">
+                        コードを追加すると、回答枠を確保済みの参加者にも入力が必要になります。
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* カテゴリ（探す側の表示・今後の絞り込みに使う） */}
                 <div className="space-y-1.5 text-xs">

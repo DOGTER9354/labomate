@@ -23,6 +23,7 @@ export interface ExperimentDraft {
   rewardAmount: string
   description: string
   surveyUrl: string
+  completionCode: string
   expiryHours: string
   hasClosingDate: boolean
   onlineClosingDate: string
@@ -58,6 +59,7 @@ export const BLANK_DRAFT: ExperimentDraft = {
   rewardAmount: '0',
   description: '',
   surveyUrl: '',
+  completionCode: '',
   expiryHours: '24',
   hasClosingDate: false,
   onlineClosingDate: '',
@@ -78,7 +80,12 @@ const draftKey = (userId: string) => `colabo:experiment-draft:v1:${userId}`
 
 export function isBlankDraft(draft: ExperimentDraft): boolean {
   // 締切日を使わないときの日付欄は「今日」が入るだけなので、比較から外す
-  const normalized = draft.hasClosingDate ? draft : { ...draft, onlineClosingDate: '' }
+  // 完了コードは自動で入るので、同じく比較から外す
+  const normalized = {
+    ...draft,
+    completionCode: '',
+    onlineClosingDate: draft.hasClosingDate ? draft.onlineClosingDate : '',
+  }
   return (Object.keys(BLANK_DRAFT) as (keyof ExperimentDraft)[]).every(
     (key) => JSON.stringify(normalized[key]) === JSON.stringify(BLANK_DRAFT[key])
   )
