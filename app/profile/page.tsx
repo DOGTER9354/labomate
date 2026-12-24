@@ -58,6 +58,7 @@ import {
 } from '@/components/ui/dialog'
 import { useLanguage } from '@/lib/language-context'
 import { PublicProfileEditor } from '@/components/labomate/public-profile-editor'
+import { FollowLists } from '@/components/labomate/follow-lists'
 import { experimentImageUrl } from '@/lib/experiment-images'
 import { useTheme } from '@/lib/theme-context'
 import { useFontSize } from '@/lib/font-size-context'
@@ -845,6 +846,7 @@ export default function ProfilePage() {
                 onSaved={(p) => setAvatar({ userId: user.id, path: p.avatarPath })}
               />
             )}
+            {user && <FollowLists key={`follows-${user.id}`} userId={user.id} />}
 
             {/* 大学ドメイン認証 */}
             <div className="rounded-2xl border bg-card p-5 space-y-3">

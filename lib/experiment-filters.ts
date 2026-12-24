@@ -20,6 +20,8 @@ export interface ExperimentFilters {
   hasSpots: boolean
   /** プロフィール（利き手・視力・性別）に合うものだけ */
   matchProfile: boolean
+  /** フォロー中の人の募集だけ */
+  followingOnly: boolean
 }
 
 export const DEFAULT_FILTERS: ExperimentFilters = {
@@ -30,6 +32,7 @@ export const DEFAULT_FILTERS: ExperimentFilters = {
   shortTime: false,
   hasSpots: false,
   matchProfile: false,
+  followingOnly: false,
 }
 
 export type RewardTypeId = 'amazon' | 'cash' | 'other'
@@ -71,7 +74,8 @@ export function countActiveFilters(f: ExperimentFilters): number {
     (f.highReward ? 1 : 0) +
     (f.shortTime ? 1 : 0) +
     (f.hasSpots ? 1 : 0) +
-    (f.matchProfile ? 1 : 0)
+    (f.matchProfile ? 1 : 0) +
+    (f.followingOnly ? 1 : 0)
   )
 }
 
@@ -147,7 +151,16 @@ export function matchesQuery(exp: Experiment, rawQuery: string): boolean {
     .includes(q)
 }
 
-export function matchesFilters(exp: Experiment, f: ExperimentFilters, profile: FilterProfile): boolean {
+export function matchesFilters(
+  exp: Experiment,
+  f: ExperimentFilters,
+  profile: FilterProfile,
+  /** フォロー中のユーザーID。null は未ログインなどで使えない状態 */
+  followingIds: Set<string> | null = null
+): boolean {
+  if (f.followingOnly && followingIds && !(exp.createdBy && followingIds.has(exp.createdBy)))
+    return false
+
   // 募集のカテゴリが1つでも選択中のものに当てはまれば表示
   if (
     f.categories.length > 0 &&

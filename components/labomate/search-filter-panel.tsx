@@ -23,6 +23,8 @@ interface SearchFilterPanelProps {
   filters: ExperimentFilters
   onFiltersChange: (f: ExperimentFilters) => void
   profile: FilterProfile
+  /** ログイン中でフォロー機能が使えるときだけ「フォロー中」の絞り込みを出す */
+  followingCount: number | null
 }
 
 function Chip({
@@ -69,6 +71,7 @@ export function SearchFilterPanel({
   filters,
   onFiltersChange,
   profile,
+  followingCount,
 }: SearchFilterPanelProps) {
   const { language } = useLanguage()
   const isJa = language === 'ja'
@@ -124,6 +127,13 @@ export function SearchFilterPanel({
       key: 'profile',
       label: isJa ? '自分に合うもの' : 'Matches me',
       remove: () => set({ matchProfile: false }),
+    })
+
+  if (filters.followingOnly)
+    activeChips.push({
+      key: 'following',
+      label: isJa ? 'フォロー中の人' : 'Following',
+      remove: () => set({ followingOnly: false }),
     })
 
   return (
@@ -223,7 +233,19 @@ export function SearchFilterPanel({
               <Chip active={filters.hasSpots} onClick={() => set({ hasSpots: !filters.hasSpots })}>
                 {isJa ? '空きあり' : 'Spots left'}
               </Chip>
+              {followingCount !== null && (
+                <Chip active={filters.followingOnly} onClick={() => set({ followingOnly: !filters.followingOnly })}>
+                  {isJa ? 'フォロー中の人の募集' : 'From people I follow'}
+                </Chip>
+              )}
             </div>
+            {filters.followingOnly && followingCount === 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                {isJa
+                  ? 'まだ誰もフォローしていません。募集の詳細の「募集者」からフォローできます。'
+                  : 'You are not following anyone yet. Open the organizer from a study to follow them.'}
+              </p>
+            )}
           </Section>
 
           <Section title={isJa ? '自分の適性' : 'Eligibility'}>

@@ -6,6 +6,8 @@ import { useParams } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { PublicProfileCard } from '@/components/labomate/public-profile-view'
+import { FollowButton } from '@/components/labomate/follow-button'
+import { fetchMyFollowerCount } from '@/lib/follows'
 import { parseSlotTime } from '@/components/labomate/participant-calendar'
 import { useAuth } from '@/lib/auth-context'
 import { experimentImageUrl } from '@/lib/experiment-images'
@@ -48,6 +50,19 @@ export default function PublicProfilePage() {
   const [postings, setPostings] = useState<Posting[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [followers, setFollowers] = useState<{ userId: string; count: number } | null>(null)
+  const isOwnPage = Boolean(user && user.id === id)
+
+  useEffect(() => {
+    if (!isOwnPage) return
+    let cancelled = false
+    fetchMyFollowerCount().then((count) => {
+      if (!cancelled && count !== null) setFollowers({ userId: id, count })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isOwnPage, id])
 
   useEffect(() => {
     // 非公開の自分のページを確認できるように、ログイン状態が分かってから読む
@@ -121,6 +136,12 @@ export default function PublicProfilePage() {
               </p>
             )}
             <PublicProfileCard profile={profile} />
+            {profile.isPublic && !isOwnPage && <FollowButton key={id} targetId={id} />}
+            {isOwnPage && followers?.userId === id && (
+              <p className="text-xs text-muted-foreground">
+                フォロワー {followers.count}人（この人数はあなたにだけ表示されます）
+              </p>
+            )}
 
             <section className="space-y-3">
               <h2 className="text-sm font-bold">募集一覧（{postings.length}件）</h2>

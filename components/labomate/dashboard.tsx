@@ -47,6 +47,7 @@ import {
   type FilterProfile,
   type SortId,
 } from '@/lib/experiment-filters'
+import { fetchFollowing } from '@/lib/follows'
 import {
   EXPERIMENTS,
   formatYen,
@@ -131,6 +132,8 @@ export function Dashboard() {
     vision: '設定なし',
     gender: '設定なし',
   })
+  const [following, setFollowing] = useState<{ userId: string; ids: Set<string> } | null>(null)
+  const followingIds = user && following?.userId === user.id ? following.ids : null
   const [modeTab, setModeTab] = useState<StudyModeTab>('all')
   const [selected, setSelected] = useState<Experiment | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -568,13 +571,28 @@ export function Dashboard() {
     const filtered = publicExperiments.filter((exp) => {
       if (modeTab === 'in-person' && exp.mode === 'online') return false
       if (modeTab === 'online' && exp.mode !== 'online') return false
-      if (!matchesFilters(exp, filters, filterProfile)) return false
+      if (!matchesFilters(exp, filters, filterProfile, followingIds)) return false
       return matchesQuery(exp, query)
     })
     return sortExperiments(filtered, sort)
-  }, [query, filters, filterProfile, sort, modeTab, publicExperiments])
+  }, [query, filters, filterProfile, followingIds, sort, modeTab, publicExperiments])
 
   const activeFilterCount = countActiveFilters(filters)
+
+  useEffect(() => {
+    // ログアウトや切り替えのあとに「フォロー中」の条件が見えないまま残らないようにする
+    setFilters((prev) => (prev.followingOnly ? { ...prev, followingOnly: false } : prev))
+    if (!user) return
+    let cancelled = false
+    fetchFollowing(user.id)
+      .then((list) => {
+        if (!cancelled) setFollowing({ userId: user.id, ids: new Set(list.map((u) => u.id)) })
+      })
+      .catch((e) => console.warn('Failed to load following:', e))
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
 
   // プロフィール（ローカル保存）を読み込む。ログイン状態が変わったら読み直す
   useEffect(() => {
@@ -1178,6 +1196,7 @@ export function Dashboard() {
           filters={filters}
           onFiltersChange={setFilters}
           profile={filterProfile}
+          followingCount={followingIds ? followingIds.size : null}
         />
 
         {/* リストヘッダー & 並び替え & 🔃 リロードボタン */}
