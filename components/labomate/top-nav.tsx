@@ -52,7 +52,7 @@ export function TopNav({
         if (!error && data && typeof data.labo_coins === 'number') {
           setLaboCoins(data.labo_coins)
         } else {
-          setLaboCoins(350)
+          setLaboCoins(0)
         }
       } catch (e) {
         console.error(e)

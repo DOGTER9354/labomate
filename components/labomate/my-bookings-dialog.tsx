@@ -286,39 +286,6 @@ export function MyBookingsDialog({
 
       if (appError) throw appError
 
-      try {
-        const { error: rpcErr } = await supabase.rpc('restore_experiment_slot', {
-          target_exp_id: String(app.experiment_id),
-          target_slot_time: app.slot_time || '',
-        })
-
-        if (rpcErr) {
-          const { data: exp } = await supabase
-            .from('experiments')
-            .select('*')
-            .eq('id', app.experiment_id)
-            .single()
-
-          if (exp) {
-            const nextLeft = Math.min(Number(exp.spots_total || 10), Number(exp.spots_left || 0) + 1)
-            let slots = Array.isArray(exp.slots) ? exp.slots : typeof exp.slots === 'string' ? JSON.parse(exp.slots) : []
-            slots = slots.map((s: any) => {
-              if (s.time === app.slot_time || (app.slot_id && s.id === app.slot_id)) {
-                return { ...s, bookedCount: Math.max(0, Number(s.bookedCount || 1) - 1) }
-              }
-              return s
-            })
-
-            await supabase
-              .from('experiments')
-              .update({ spots_left: nextLeft, slots: slots })
-              .eq('id', app.experiment_id)
-          }
-        }
-      } catch (slotErr) {
-        console.warn('Slot restore notice:', slotErr)
-      }
-
       setNotice(isOnline ? '参加・枠の確保を辞退しました。' : '予約をキャンセルしました。')
       setApplications((prev) => prev.filter((item) => item.id !== app.id))
 

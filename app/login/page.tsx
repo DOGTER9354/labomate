@@ -81,7 +81,7 @@ export default function LoginPage() {
             grade: '学部生',
             dominantHand: '右利き',
             vision: '裸眼',
-            laboCoins: 350,
+            laboCoins: 0,
           }
           localStorage.setItem('CoLabo_user_profile', JSON.stringify(initialProfile))
         } catch (e) {
