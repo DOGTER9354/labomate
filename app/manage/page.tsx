@@ -17,6 +17,8 @@ import {
   LogIn,
   Edit,
   ShieldCheck,
+  Check,
+  Copy,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -45,6 +47,22 @@ export default function ManagePage() {
   const [authGuardOpen, setAuthGuardOpen] = useState(false)
   const [myExperiments, setMyExperiments] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
+
+  // リンクをコピーした募集（ボタンの表示を一時的に切り替える）
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  // 限定公開は一覧に出ないので、ここから共有リンクを取り出せるようにする
+  const handleCopyLink = async (id: string) => {
+    const url = `${window.location.origin}/?exp=${encodeURIComponent(id)}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedId(id)
+      setTimeout(() => setCopiedId((current) => (current === id ? null : current)), 2000)
+    } catch {
+      // コピーできない環境では、手で選択できるように表示する
+      window.prompt(isJa ? 'このリンクをコピーしてください' : 'Copy this link', url)
+    }
+  }
 
   // 削除確認ダイアログ用ステート
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -328,6 +346,11 @@ export default function ManagePage() {
                       <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">
                         募集中
                       </span>
+                      {exp.is_private && (
+                        <Badge variant="secondary" className="text-[9px] px-1.5 py-0">
+                          {isJa ? '限定公開' : 'Private'}
+                        </Badge>
+                      )}
                     </div>
 
                     <h3 className="text-sm font-bold text-foreground truncate">
@@ -350,7 +373,7 @@ export default function ManagePage() {
                   </div>
 
                   {/* アクション群 */}
-                  <div className="flex items-center gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0">
                     {/* 削除（ゴミ箱） */}
                     <Button
                       size="sm"
@@ -363,6 +386,25 @@ export default function ManagePage() {
                       title={isJa ? '募集を取り下げる' : 'Cancel Study'}
                     >
                       <Trash2 className="size-3.5" />
+                    </Button>
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleCopyLink(String(exp.id))}
+                      className="h-8 text-xs font-semibold gap-1"
+                      title={isJa ? '募集ページのURLをコピー' : 'Copy study link'}
+                    >
+                      {copiedId === String(exp.id) ? (
+                        <Check className="size-3.5 text-emerald-500" />
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                      <span>
+                        {copiedId === String(exp.id)
+                          ? isJa ? 'コピー完了' : 'Copied'
+                          : isJa ? 'リンクコピー' : 'Copy link'}
+                      </span>
                     </Button>
 
                     {/* ★ 編集ボタン（ゴミ箱の隣） */}
