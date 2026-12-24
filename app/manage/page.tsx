@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Check,
   Copy,
+  Lock,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -323,7 +324,11 @@ export default function ManagePage() {
               {myExperiments.map((exp) => (
                 <div
                   key={exp.id}
-                  className="rounded-xl border bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-primary/40 transition-colors shadow-xs"
+                  className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors shadow-xs ${
+                    exp.is_private
+                      ? 'border-amber-500/40 border-l-4 border-l-amber-500 bg-amber-50/70 dark:bg-amber-950/20 hover:border-amber-500'
+                      : 'bg-card hover:border-primary/40'
+                  }`}
                 >
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2">
@@ -347,8 +352,11 @@ export default function ManagePage() {
                         募集中
                       </span>
                       {exp.is_private && (
-                        <Badge variant="secondary" className="text-[9px] px-1.5 py-0">
-                          {isJa ? '限定公開' : 'Private'}
+                        <Badge
+                          variant="secondary"
+                          className="text-[9px] px-1.5 py-0 flex items-center gap-0.5 bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                        >
+                          <Lock className="size-2.5" /> {isJa ? '限定公開' : 'Private'}
                         </Badge>
                       )}
                     </div>
