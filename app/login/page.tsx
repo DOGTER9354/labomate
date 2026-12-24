@@ -210,6 +210,18 @@ export default function LoginPage() {
             </div>
           )}
 
+          <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+            {isJa ? 'ログイン・登録すると、' : 'By signing in, you agree to the '}
+            <Link href="/terms" className="text-primary underline">
+              {isJa ? '利用規約' : 'Terms'}
+            </Link>
+            {isJa ? 'と' : ' and '}
+            <Link href="/privacy" className="text-primary underline">
+              {isJa ? 'プライバシーポリシー' : 'Privacy Policy'}
+            </Link>
+            {isJa ? 'に同意したことになります。' : '.'}
+          </p>
+
           {/* Google ログインボタン */}
           <div>
             <Button

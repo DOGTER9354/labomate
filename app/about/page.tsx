@@ -166,7 +166,7 @@ export default function AboutPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <a
-                href="mailto:support@colabo.keio.jp"
+                href="mailto:colabo.support@gmail.com"
                 className="p-3.5 rounded-xl border bg-muted/20 hover:bg-muted/40 transition-colors flex items-center gap-3"
               >
                 <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -174,7 +174,7 @@ export default function AboutPage() {
                 </div>
                 <div>
                   <p className="font-bold text-foreground">メールでお問い合わせ</p>
-                  <p className="text-[11px] text-muted-foreground font-mono">support@colabo.keio.jp</p>
+                  <p className="text-[11px] text-muted-foreground font-mono">colabo.support@gmail.com</p>
                 </div>
               </a>
 
@@ -230,6 +230,14 @@ export default function AboutPage() {
             </div>
           </div>
         </section>
+        <p className="flex justify-center gap-4 text-xs">
+          <Link href="/terms" className="text-primary underline">
+            {isJa ? '利用規約' : 'Terms of Service'}
+          </Link>
+          <Link href="/privacy" className="text-primary underline">
+            {isJa ? 'プライバシーポリシー' : 'Privacy Policy'}
+          </Link>
+        </p>
       </main>
     </div>
   )
