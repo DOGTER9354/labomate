@@ -198,8 +198,9 @@ export function MyBookingsDialog({
 
           const meta = nextMetaMap[String(item.experiment_id)]
 
-          if (isOnline && !meta?.isLongTerm) {
-            const expExpiry = meta ? meta.expiryHours : 24
+          // 募集が読めないときは期限が分からないので、失効させない
+          if (isOnline && meta && !meta.isLongTerm) {
+            const expExpiry = meta.expiryHours
             if (expExpiry > 0) {
               const appliedTime = new Date(item.applied_at).getTime()
               const maxDuration = expExpiry * 60 * 60 * 1000

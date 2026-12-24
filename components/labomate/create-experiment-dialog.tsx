@@ -133,6 +133,8 @@ export function CreateExperimentDialog({
   const [durationSpan, setDurationSpan] = useState('')
   const [participationFrequency, setParticipationFrequency] = useState('')
   const [participantGuide, setParticipantGuide] = useState('')
+  // 編集時は保存済みの案内を読み込むまで保存させない（空で上書きしないため）
+  const [guideLoadedFor, setGuideLoadedFor] = useState<string | null>(null)
 
   const [isPrivate, setIsPrivate] = useState<boolean>(false)
   const [title, setTitle] = useState('')
@@ -312,7 +314,23 @@ export function CreateExperimentDialog({
       setParticipationFrequency(
         initialData.participation_frequency || initialData.participationFrequency || ''
       )
-      setParticipantGuide(initialData.participant_guide || initialData.participantGuide || '')
+      setParticipantGuide('')
+      setGuideLoadedFor(null)
+      if (initialData.id) {
+        supabase
+          .from('experiment_guides')
+          .select('guide')
+          .eq('experiment_id', String(initialData.id))
+          .maybeSingle()
+          .then(({ data, error }) => {
+            if (error) {
+              console.error('Load participant guide error:', error)
+              return
+            }
+            setParticipantGuide(data?.guide || '')
+            setGuideLoadedFor(String(initialData.id))
+          })
+      }
 
       setIsPrivate(Boolean(initialData.is_private || initialData.isPrivate))
       setTitle(initialData.title || '')
@@ -844,7 +862,6 @@ export function CreateExperimentDialog({
         is_long_term: isLongTerm,
         duration_span: isLongTerm ? durationSpan.trim() || null : null,
         participation_frequency: isLongTerm ? participationFrequency.trim() || null : null,
-        participant_guide: isLongTerm ? participantGuide.trim() || null : null,
         requirements: generatedRequirements,
         filter_prior_knowledge: filterPriorKnowledge,
         filter_same_lab: filterSameLab,
@@ -885,6 +902,12 @@ export function CreateExperimentDialog({
           }
           return error
         }
+      }
+
+      if (isEditing && guideLoadedFor !== String(initialData.id)) {
+        throw new Error(
+          '参加者限定案内を読み込めていません。少し待つか、画面を開き直してから保存してください。'
+        )
       }
 
       let error = await attemptSave(experimentPayload)
@@ -942,6 +965,24 @@ export function CreateExperimentDialog({
         }
       } else if (savedRecordId && !usesCompletionCode && hasSavedCode) {
         await supabase.from('experiment_completion_codes').delete().eq('experiment_id', savedRecordId)
+      }
+
+      // 参加者限定案内は、募集とは別の表に保存する
+      const guide = isLongTerm ? participantGuide.trim() : ''
+      if (savedRecordId && (guide || isEditing)) {
+        const { error: guideError } = guide
+          ? await supabase
+              .from('experiment_guides')
+              .upsert({ experiment_id: savedRecordId, guide, updated_at: new Date().toISOString() })
+          : await supabase.from('experiment_guides').delete().eq('experiment_id', savedRecordId)
+        if (guideError) {
+          console.error('Save participant guide error:', guideError)
+          // 新規募集が案内なしのまま公開されないように取り消す
+          if (!isEditing) {
+            await supabase.from('experiments').delete().eq('id', savedRecordId)
+          }
+          throw new Error('参加者限定案内の保存に失敗しました。もう一度お試しください。')
+        }
       }
 
       // 公開できたら下書きは不要

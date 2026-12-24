@@ -191,6 +191,7 @@ export function ExperimentDialog({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [copiedShareUrl, setCopiedShareUrl] = useState(false)
   const [copiedGuide, setCopiedGuide] = useState(false)
+  const [participantGuide, setParticipantGuide] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   const [userBookedSlots, setUserBookedSlots] = useState<{ id?: string; time?: string; status?: string }[]>([])
@@ -232,10 +233,8 @@ export function ExperimentDialog({
     setRequiresCode(null)
     setCodeCheckFailed(false)
     supabase
-      .from('experiments')
-      .select('has_completion_code')
-      .eq('id', experiment.id)
-      .maybeSingle()
+      .rpc('get_shared_experiment', { p_id: experiment.id })
+      .maybeSingle<{ has_completion_code: boolean }>()
       .then(({ data, error }) => {
         if (cancelled) return
         if (error) {
@@ -390,6 +389,26 @@ export function ExperimentDialog({
     }
   }, [open, organizerId])
 
+  // 参加者限定案内は別の表にあり、募集者と予約が有効な人だけが読める（予約直後にも取り直す）
+  useEffect(() => {
+    setParticipantGuide('')
+    if (!open || !user || !experiment) return
+    let cancelled = false
+    supabase
+      .from('experiment_guides')
+      .select('guide')
+      .eq('experiment_id', experiment.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error) console.error('Failed to load participant guide:', error)
+        setParticipantGuide(data?.guide || '')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, user?.id, experiment?.id, appliedSuccess])
+
   if (!experiment) return null
 
   const expAny = experiment as any
@@ -398,7 +417,6 @@ export function ExperimentDialog({
   const durationSpan = expAny.durationSpan || expAny.duration_span || ''
   const participationFrequency =
     expAny.participationFrequency || expAny.participation_frequency || ''
-  const participantGuide = expAny.participantGuide || expAny.participant_guide || ''
 
   const isOnline = Boolean(
     expAny.survey_url ||

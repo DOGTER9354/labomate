@@ -118,6 +118,135 @@ function formatAppliedDateTime(dateStr: string): string {
   }
 }
 
+type BookingCount = { experiment_id: string; slot_id: string | null; booked: number }
+
+// DB の行と枠ごとの予約件数を、画面で使う形にする
+function toExperiment(item: any, bookingCounts: BookingCount[]): Experiment {
+  const isOnline =
+    Boolean(item.survey_url) ||
+    item.format?.includes('オンライン') ||
+    item.format?.includes('online') ||
+    item.location?.includes('オンライン')
+
+  const isLongTerm = Boolean(item.is_long_term)
+
+  // 募集者が選んだカテゴリ（experiments.categories / category）を優先。未設定・未知の値のときだけ field から推測する
+  let categories = resolveCategories(item.categories, item.category)
+  if (categories.length === 0) {
+    let guessed: ExperimentCategory = 'Other'
+    if (item.field?.includes('経済')) guessed = 'Behavioral Economics'
+    else if (item.field?.includes('VR') || item.field?.includes('視線')) guessed = 'VR / Eye-Tracking'
+    else if (isOnline) guessed = 'Online Survey'
+    categories = [guessed]
+  }
+
+  let parsedSlots: any[] = []
+  if (Array.isArray(item.slots)) {
+    parsedSlots = item.slots
+  } else if (typeof item.slots === 'string') {
+    try {
+      parsedSlots = JSON.parse(item.slots)
+    } catch (e) {
+      parsedSlots = []
+    }
+  }
+
+  const expCounts = bookingCounts.filter(
+    (c) => String(c.experiment_id) === String(item.id)
+  )
+  const totalBookedCount = expCounts.reduce((sum, c) => sum + Number(c.booked), 0)
+
+  const updatedSlots = parsedSlots.map((slot: any) => {
+    const slotAppsCount = expCounts
+      .filter((c) => c.slot_id && String(c.slot_id) === String(slot.id))
+      .reduce((sum, c) => sum + Number(c.booked), 0)
+
+    return {
+      ...slot,
+      bookedCount: slotAppsCount,
+    }
+  })
+
+  const rewardText =
+    isOnline && !isLongTerm
+      ? '学内協力（謝礼なし）'
+      : item.reward ||
+        (Number(item.reward_amount) > 0
+          ? `${item.reward_type ? `${item.reward_type} ` : ''}${formatYen(Number(item.reward_amount))}`
+          : item.reward_type || '謝礼なし')
+
+  const slotsCapacitySum = updatedSlots.reduce(
+    (acc, cur) => acc + (Number(cur.capacity) || 0),
+    0
+  )
+  const spotsTotalVal =
+    Number(item.spots_total) ||
+    Number(item.max_participants) ||
+    (slotsCapacitySum > 0 ? slotsCapacitySum : 10)
+
+  const calculatedSpotsLeft = Math.max(0, spotsTotalVal - totalBookedCount)
+
+  const resolvedExpiryHours = isLongTerm
+    ? 0
+    : item.expiry_hours !== null && item.expiry_hours !== undefined
+    ? Number(item.expiry_hours)
+    : 24
+
+  return {
+    id: item.id,
+    createdBy: item.created_by || undefined,
+    title: item.title || '無題の実験',
+    category: categories[0],
+    categories,
+    imagePaths: resolveImagePaths(item.image_paths),
+    image_paths: resolveImagePaths(item.image_paths),
+    department: item.department || item.field || '認知科学研究室',
+    labName: item.lab_name || item.lab || '青山研究室',
+    professor: item.professor || '指導教員',
+    contact: item.contact || 'contact@keio.jp',
+    location:
+      item.location ||
+      (isOnline
+        ? isLongTerm
+          ? 'オンライン（継続実験・Discord等）'
+          : 'オンライン（Webアンケート）'
+        : 'SFC オミクロン館'),
+    mode: isOnline ? 'online' : 'in-person',
+    durationMins: Number(item.duration_mins) || parseInt(item.duration) || 30,
+    duration_mins: Number(item.duration_mins) || parseInt(item.duration) || 30,
+    rewardAmount: isOnline && !isLongTerm ? 0 : Number(item.reward_amount) || 0,
+    rewardType: isOnline && !isLongTerm ? '謝礼なし' : item.reward_type || 'Amazonギフト券',
+    reward: rewardText,
+    spotsLeft: calculatedSpotsLeft,
+    spotsTotal: Math.max(1, spotsTotalVal),
+    spots_left: calculatedSpotsLeft,
+    spots_total: Math.max(1, spotsTotalVal),
+    allowMultipleSlots: Boolean(item.allow_multiple_slots),
+    allow_multiple_slots: Boolean(item.allow_multiple_slots),
+    requires_keio_badge: Boolean(item.requires_keio_badge),
+    requiresKeioBadge: Boolean(item.requires_keio_badge),
+    isPrivate: Boolean(item.is_private),
+    is_private: Boolean(item.is_private),
+    isLongTerm: isLongTerm,
+    is_long_term: isLongTerm,
+    durationSpan: item.duration_span || '',
+    duration_span: item.duration_span || '',
+    participationFrequency: item.participation_frequency || '',
+    participation_frequency: item.participation_frequency || '',
+    requirements: Array.isArray(item.requirements)
+      ? item.requirements
+      : item.requirements
+      ? [item.requirements]
+      : ['慶應義塾大学の学生・院生'],
+    description: item.description || '',
+    ethicsId: item.ethics_id || 'ETH-2026-PENDING',
+    surveyUrl: item.survey_url || undefined,
+    expiryHours: resolvedExpiryHours,
+    expiry_hours: resolvedExpiryHours,
+    slots: updatedSlots,
+  } as any
+}
+
 export function Dashboard() {
   const { user, loading: authLoading } = useAuth()
   const { t, language } = useLanguage()
@@ -244,7 +373,8 @@ export function Dashboard() {
           const isExpLongTerm = Boolean(matchedExp?.is_long_term || matchedExp?.isLongTerm)
 
           // ★ 単発オンライン調査のみ有効期限チェック（継続実験は自動失効させない）
-          if (isOnline && !isExpLongTerm && !isDone && app.status === '確定') {
+          // 募集が読めないときは期限が分からないので、失効させない
+          if (matchedExp && isOnline && !isExpLongTerm && !isDone && app.status === '確定') {
             const rawExpiry = matchedExp?.expiry_hours ?? matchedExp?.expiryHours
             const expiryHours =
               rawExpiry !== null && rawExpiry !== undefined ? Number(rawExpiry) : 24
@@ -317,137 +447,27 @@ export function Dashboard() {
         return
       }
 
-      const bookingCounts: { experiment_id: string; slot_id: string | null; booked: number }[] =
-        countData || []
+      const rows: any[] = [...(expData || [])]
+      let bookingCounts: BookingCount[] = countData || []
 
-      if (expData && expData.length > 0) {
-        const mapped: Experiment[] = expData.map((item: any) => {
-          const isOnline =
-            Boolean(item.survey_url) ||
-            item.format?.includes('オンライン') ||
-            item.format?.includes('online') ||
-            item.location?.includes('オンライン')
+      // 限定公開の募集は一覧に含まれないので、共有リンクで開いた1件だけ ID を指定して取得する
+      const sharedId = new URLSearchParams(window.location.search).get('exp')
+      if (sharedId && !rows.some((r) => String(r.id) === sharedId)) {
+        const [{ data: shared }, { data: sharedCounts }] = await Promise.all([
+          supabase.rpc('get_shared_experiment', { p_id: sharedId }),
+          supabase.rpc('get_experiment_booking_counts', { p_id: sharedId }),
+        ])
+        if (shared?.length && sharedCounts) {
+          rows.push(...shared)
+          bookingCounts = [
+            ...bookingCounts.filter((c) => String(c.experiment_id) !== sharedId),
+            ...sharedCounts,
+          ]
+        }
+      }
 
-          const isLongTerm = Boolean(item.is_long_term)
-
-          // 募集者が選んだカテゴリ（experiments.categories / category）を優先。未設定・未知の値のときだけ field から推測する
-          let categories = resolveCategories(item.categories, item.category)
-          if (categories.length === 0) {
-            let guessed: ExperimentCategory = 'Other'
-            if (item.field?.includes('経済')) guessed = 'Behavioral Economics'
-            else if (item.field?.includes('VR') || item.field?.includes('視線')) guessed = 'VR / Eye-Tracking'
-            else if (isOnline) guessed = 'Online Survey'
-            categories = [guessed]
-          }
-
-          let parsedSlots: any[] = []
-          if (Array.isArray(item.slots)) {
-            parsedSlots = item.slots
-          } else if (typeof item.slots === 'string') {
-            try {
-              parsedSlots = JSON.parse(item.slots)
-            } catch (e) {
-              parsedSlots = []
-            }
-          }
-
-          const expCounts = bookingCounts.filter(
-            (c) => String(c.experiment_id) === String(item.id)
-          )
-          const totalBookedCount = expCounts.reduce((sum, c) => sum + Number(c.booked), 0)
-
-          const updatedSlots = parsedSlots.map((slot: any) => {
-            const slotAppsCount = expCounts
-              .filter((c) => c.slot_id && String(c.slot_id) === String(slot.id))
-              .reduce((sum, c) => sum + Number(c.booked), 0)
-
-            return {
-              ...slot,
-              bookedCount: slotAppsCount,
-            }
-          })
-
-          const rewardText =
-            isOnline && !isLongTerm
-              ? '学内協力（謝礼なし）'
-              : item.reward ||
-                (Number(item.reward_amount) > 0
-                  ? `${item.reward_type ? `${item.reward_type} ` : ''}${formatYen(Number(item.reward_amount))}`
-                  : item.reward_type || '謝礼なし')
-
-          const slotsCapacitySum = updatedSlots.reduce(
-            (acc, cur) => acc + (Number(cur.capacity) || 0),
-            0
-          )
-          const spotsTotalVal =
-            Number(item.spots_total) ||
-            Number(item.max_participants) ||
-            (slotsCapacitySum > 0 ? slotsCapacitySum : 10)
-
-          const calculatedSpotsLeft = Math.max(0, spotsTotalVal - totalBookedCount)
-
-          const resolvedExpiryHours = isLongTerm
-            ? 0
-            : item.expiry_hours !== null && item.expiry_hours !== undefined
-            ? Number(item.expiry_hours)
-            : 24
-
-          return {
-            id: item.id,
-            createdBy: item.created_by || undefined,
-            title: item.title || '無題の実験',
-            category: categories[0],
-            categories,
-            imagePaths: resolveImagePaths(item.image_paths),
-            image_paths: resolveImagePaths(item.image_paths),
-            department: item.department || item.field || '認知科学研究室',
-            labName: item.lab_name || item.lab || '青山研究室',
-            professor: item.professor || '指導教員',
-            contact: item.contact || 'contact@keio.jp',
-            location:
-              item.location ||
-              (isOnline
-                ? isLongTerm
-                  ? 'オンライン（継続実験・Discord等）'
-                  : 'オンライン（Webアンケート）'
-                : 'SFC オミクロン館'),
-            mode: isOnline ? 'online' : 'in-person',
-            durationMins: Number(item.duration_mins) || parseInt(item.duration) || 30,
-            duration_mins: Number(item.duration_mins) || parseInt(item.duration) || 30,
-            rewardAmount: isOnline && !isLongTerm ? 0 : Number(item.reward_amount) || 0,
-            rewardType: isOnline && !isLongTerm ? '謝礼なし' : item.reward_type || 'Amazonギフト券',
-            reward: rewardText,
-            spotsLeft: calculatedSpotsLeft,
-            spotsTotal: Math.max(1, spotsTotalVal),
-            spots_left: calculatedSpotsLeft,
-            spots_total: Math.max(1, spotsTotalVal),
-            allowMultipleSlots: Boolean(item.allow_multiple_slots),
-            allow_multiple_slots: Boolean(item.allow_multiple_slots),
-            requires_keio_badge: Boolean(item.requires_keio_badge),
-            requiresKeioBadge: Boolean(item.requires_keio_badge),
-            isPrivate: Boolean(item.is_private),
-            is_private: Boolean(item.is_private),
-            isLongTerm: isLongTerm,
-            is_long_term: isLongTerm,
-            durationSpan: item.duration_span || '',
-            duration_span: item.duration_span || '',
-            participationFrequency: item.participation_frequency || '',
-            participation_frequency: item.participation_frequency || '',
-            participantGuide: item.participant_guide || '',
-            participant_guide: item.participant_guide || '',
-            requirements: Array.isArray(item.requirements)
-              ? item.requirements
-              : item.requirements
-              ? [item.requirements]
-              : ['慶應義塾大学の学生・院生'],
-            description: item.description || '',
-            ethicsId: item.ethics_id || 'ETH-2026-PENDING',
-            surveyUrl: item.survey_url || undefined,
-            expiryHours: resolvedExpiryHours,
-            expiry_hours: resolvedExpiryHours,
-            slots: updatedSlots,
-          } as any
-        })
+      if (rows.length > 0) {
+        const mapped: Experiment[] = rows.map((item: any) => toExperiment(item, bookingCounts))
 
         setExperiments(mapped)
       } else {
@@ -457,7 +477,8 @@ export function Dashboard() {
       console.error('Error fetching experiments:', err)
       setExperiments(EXPERIMENTS)
     }
-  }, [])
+    // ログイン状態で読める募集が変わるので、切り替わったら取り直す
+  }, [user?.id])
 
   useEffect(() => {
     if (!authLoading) {

@@ -14,7 +14,10 @@ export async function generateMetadata({
   const { exp } = await searchParams
   if (typeof exp !== 'string' || !exp) return {}
 
-  const { data } = await supabase.from('experiments').select('*').eq('id', exp).maybeSingle()
+  // 限定公開の募集もリンクを知っていれば開けるので、ID を指定して取得する
+  const { data } = await supabase
+    .rpc('get_shared_experiment', { p_id: exp })
+    .maybeSingle<{ title: string; image_paths: string[] | null }>()
   const cover = resolveImagePaths(data?.image_paths)[0]
   if (!data || !cover) return {}
 
