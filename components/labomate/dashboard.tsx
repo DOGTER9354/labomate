@@ -298,15 +298,12 @@ export function Dashboard() {
 
   const fetchExperiments = useCallback(async () => {
     try {
-      const [{ data: expData, error: expError }, { data: appData }] = await Promise.all([
-        supabase.from('experiments').select('*').order('created_at', { ascending: false }),
-        supabase
-          .from('applications')
-          .select('experiment_id, slot_id, slot_time, status')
-          .neq('status', 'キャンセル済み')
-          .neq('status', '中止・募集終了')
-          .neq('status', '期限切れ（未回答）'),
-      ])
+      // 応募の中身は本人と募集者しか読めないので、枠ごとの件数だけを DB の関数から受け取る
+      const [{ data: expData, error: expError }, { data: countData, error: countError }] =
+        await Promise.all([
+          supabase.from('experiments').select('*').order('created_at', { ascending: false }),
+          supabase.rpc('get_booking_counts'),
+        ])
 
       if (expError) {
         console.error('Supabase fetch error:', expError)
@@ -314,7 +311,14 @@ export function Dashboard() {
         return
       }
 
-      const activeApplications = appData || []
+      // 件数が分からないまま表示すると全枠が空きに見えるので、一覧を更新しない
+      if (countError) {
+        console.error('Fetch booking counts error:', countError)
+        return
+      }
+
+      const bookingCounts: { experiment_id: string; slot_id: string | null; booked: number }[] =
+        countData || []
 
       if (expData && expData.length > 0) {
         const mapped: Experiment[] = expData.map((item: any) => {
@@ -347,15 +351,15 @@ export function Dashboard() {
             }
           }
 
-          const expApps = activeApplications.filter(
-            (a) => String(a.experiment_id) === String(item.id)
+          const expCounts = bookingCounts.filter(
+            (c) => String(c.experiment_id) === String(item.id)
           )
-          const totalBookedCount = expApps.length
+          const totalBookedCount = expCounts.reduce((sum, c) => sum + Number(c.booked), 0)
 
           const updatedSlots = parsedSlots.map((slot: any) => {
-            const slotAppsCount = expApps.filter(
-              (a) => a.slot_id && String(a.slot_id) === String(slot.id)
-            ).length
+            const slotAppsCount = expCounts
+              .filter((c) => c.slot_id && String(c.slot_id) === String(slot.id))
+              .reduce((sum, c) => sum + Number(c.booked), 0)
 
             return {
               ...slot,

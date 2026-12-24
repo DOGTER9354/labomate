@@ -85,7 +85,19 @@ export function RosterDialog({
         setOriginalApplicants([])
         setApplicants([])
       } else {
-        const list = data || []
+        // 募集者メモは応募者本人に見えないように、別の表に置いている
+        const ids = (data || []).map((item: any) => item.id)
+        const { data: memos, error: memoError } = await supabase
+          .from('application_memos')
+          .select('application_id, memo')
+          .in('application_id', ids)
+        if (memoError) throw memoError
+        const memoMap = new Map((memos || []).map((m: any) => [m.application_id, m.memo]))
+
+        const list = (data || []).map((item: any) => ({
+          ...item,
+          admin_memo: memoMap.get(item.id) ?? '',
+        }))
         const mapped = list.map((item: any) => {
           if (isOnline && !item.attendance_status) {
             if (item.status?.includes('回答完了') || item.status === '完了') {
@@ -191,7 +203,6 @@ export function RosterDialog({
         const updatePayload: any = {
           attendance_status: rec.attendance_status,
           status: rec.status,
-          admin_memo: rec.admin_memo || null,
         }
 
         // ★ オンライン調査で「未設定（確定）」に戻した場合、応募日時を現在時刻に更新して即期限切れを防ぐ
@@ -205,6 +216,16 @@ export function RosterDialog({
           .eq('id', rec.id)
 
         if (error) throw error
+
+        const orig = originalApplicants.find((a) => a.id === rec.id)
+        if ((rec.admin_memo || '') !== (orig?.admin_memo || '')) {
+          const { error: memoError } = await supabase.from('application_memos').upsert({
+            application_id: rec.id,
+            memo: rec.admin_memo || '',
+            updated_at: new Date().toISOString(),
+          })
+          if (memoError) throw memoError
+        }
       }
 
       await fetchApplicants()

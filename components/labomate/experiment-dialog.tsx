@@ -740,13 +740,11 @@ export function ExperimentDialog({
         const { error: applyError } = await supabase.from('applications').insert(applyPayload)
 
         if (applyError) {
-          if (applyError.message?.includes('applicant_id')) {
-            delete applyPayload.applicant_id
-            const { error: retryError } = await supabase.from('applications').insert(applyPayload)
-            if (retryError) throw retryError
-          } else {
-            throw applyError
+          // 23505 = 一意制約違反（同じ枠をすでに予約している）
+          if (applyError.code === '23505') {
+            throw new Error('この枠はすでに予約されています。')
           }
+          throw applyError
         }
 
         try {
