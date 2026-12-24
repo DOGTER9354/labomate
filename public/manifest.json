@@ -1,7 +1,7 @@
 {
     "name": "CoLabo (コラボ)",
     "short_name": "CoLabo",
-    "description": "慶應義塾大学SFCのための被験者募集＆プロジェクト共創プラットフォーム",
+    "description": "SFC発の被験者募集＆プロジェクト共創プラットフォーム",
     "start_url": "/",
     "display": "standalone",
     "background_color": "#09090b",

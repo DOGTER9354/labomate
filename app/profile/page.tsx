@@ -1768,18 +1768,15 @@ export default function ProfilePage() {
                 </div>
                 <div className="flex items-center justify-between pb-3 border-b">
                   <span className="text-muted-foreground">運営組織</span>
-                  <span className="font-bold text-foreground">CoLabo Project (大学間研究・実験・プロジェクト支援プラットフォーム)</span>
+                  <span className="font-bold text-foreground">CoLabo 運営チーム</span>
                 </div>
                 <div className="flex items-center justify-between pb-3 border-b">
                   <span className="text-muted-foreground">展開エリア</span>
-                  <span className="font-medium text-foreground">全国の大学・研究機関（先行：慶應義塾大学 各キャンパス）</span>
+                  <span className="font-medium text-foreground">慶應義塾大学SFC（学内リリース）</span>
                 </div>
                 <div className="flex items-center justify-between pb-3 border-b">
-                  <span className="text-muted-foreground">研究倫理・セキュリティ</span>
-                  <span className="font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <ShieldCheck className="size-3.5" />
-                    <span>各大学の研究倫理規程・個人情報保護法に準拠</span>
-                  </span>
+                  <span className="text-muted-foreground">位置づけ</span>
+                  <span className="font-medium text-foreground">大学の公式サービスではありません</span>
                 </div>
                 <div className="flex items-center justify-between pb-3 border-b">
                   <span className="text-muted-foreground">バージョン</span>

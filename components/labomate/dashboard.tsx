@@ -199,10 +199,10 @@ function toExperiment(item: any, bookingCounts: BookingCount[]): Experiment {
     categories,
     imagePaths: resolveImagePaths(item.image_paths),
     image_paths: resolveImagePaths(item.image_paths),
-    department: item.department || item.field || '認知科学研究室',
-    labName: item.lab_name || item.lab || '青山研究室',
+    department: item.department || item.field || '分野未設定',
+    labName: item.lab_name || item.lab || '研究室未設定',
     professor: item.professor || '指導教員',
-    contact: item.contact || 'contact@keio.jp',
+    contact: item.contact || '',
     location:
       item.location ||
       (isOnline
@@ -1149,8 +1149,8 @@ export function Dashboard() {
                 <ShieldCheck className="size-3.5 text-primary shrink-0" />
                 <span>
                   {isJa
-                    ? '大学内の正規研究室・プロジェクトによる被験者募集プラットフォーム'
-                    : 'Official Academic Research Platform for Universities'}
+                    ? 'SFC発の被験者募集プラットフォーム（大学の公式サービスではありません）'
+                    : 'A study recruitment platform from SFC (not an official university service)'}
                 </span>
               </div>
               <p className="text-[10px] pl-5">

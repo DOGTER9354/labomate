@@ -274,16 +274,16 @@ export default function ShopPage() {
           </div>
         </section>
 
-        {/* 倫理審査・運用策定に関する公式アナウンス */}
+        {/* Labo Coin の運用に関するお知らせ */}
         <section className="rounded-2xl border bg-card p-5 space-y-2 text-xs">
           <h3 className="font-bold text-foreground flex items-center gap-1.5">
             <ShieldCheck className="size-4 text-primary" />
             <span>Labo Coinの運用および獲得について</span>
           </h3>
           <p className="text-muted-foreground leading-relaxed">
-            現在、大学の研究倫理審査規程（IRB）および不正参加防止ガイドラインの確認・策定を進めております。
+            現在、研究倫理のルールと不正参加の防止策を検討中です。
             そのため、<strong>現時点では実験参加によるLabo Coinの新規付与は一時停止</strong>しております。
-            研究本体の公式謝礼（現金・ギフト券等）の支給には一切影響ございません。機能の再開時期につきましては確定次第お知らせいたします。
+            募集に記載された謝礼（現金・ギフト券等）の支給には一切影響ございません。機能の再開時期につきましては確定次第お知らせいたします。
           </p>
         </section>
       </main>

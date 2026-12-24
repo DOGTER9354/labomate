@@ -1472,7 +1472,7 @@ export function CreateExperimentDialog({
                         <div className="space-y-0.5">
                           <p className="font-bold text-foreground">単発オンライン回答の謝礼について</p>
                           <p className="text-[11px] text-muted-foreground leading-relaxed">
-                            公費・研究費の監査および規程に準拠するため、単発のオンライン調査は「学内協力・ボランティア型（謝礼なし）」として募集されます。
+                            現在、単発のオンライン調査は「学内協力・ボランティア型（謝礼なし）」の募集のみ受け付けています。
                           </p>
                         </div>
                       </div>

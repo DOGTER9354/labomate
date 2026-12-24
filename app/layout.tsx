@@ -12,7 +12,7 @@ const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: 'CoLabo (コラボ) | 学内研究・プロジェクト共創プラットフォーム',
-  description: '慶應義塾大学SFCのための被験者募集＆プロジェクトメンバーマッチングプラットフォーム',
+  description: 'SFC発の被験者募集＆プロジェクトメンバーマッチングプラットフォーム',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: 'CoLabo (コラボ) | SFC学内研究・プロジェクト共創プラットフォーム',
-    description: '慶應義塾大学SFCのための被験者募集＆プロジェクトマッチングプラットフォーム',
+    description: 'SFC発の被験者募集＆プロジェクトマッチングプラットフォーム',
     url: 'https://labomate.vercel.app',
     siteName: 'CoLabo',
     images: [
