@@ -49,7 +49,6 @@ import {
 } from '@/lib/experiment-filters'
 import { fetchFollowing } from '@/lib/follows'
 import {
-  EXPERIMENTS,
   formatYen,
   resolveCategories,
   resolveImagePaths,
@@ -277,6 +276,8 @@ export function Dashboard() {
   const [userApplications, setUserApplications] = useState<UserApplicationRecord[]>([])
 
   const [experiments, setExperiments] = useState<Experiment[]>([])
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [loadError, setLoadError] = useState(false)
   const [userName, setUserName] = useState('周誠')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -437,13 +438,14 @@ export function Dashboard() {
 
       if (expError) {
         console.error('Supabase fetch error:', expError)
-        setExperiments(EXPERIMENTS)
+        setLoadError(true)
         return
       }
 
       // 件数が分からないまま表示すると全枠が空きに見えるので、一覧を更新しない
       if (countError) {
         console.error('Fetch booking counts error:', countError)
+        setLoadError(true)
         return
       }
 
@@ -466,16 +468,13 @@ export function Dashboard() {
         }
       }
 
-      if (rows.length > 0) {
-        const mapped: Experiment[] = rows.map((item: any) => toExperiment(item, bookingCounts))
-
-        setExperiments(mapped)
-      } else {
-        setExperiments(EXPERIMENTS)
-      }
+      setExperiments(rows.map((item: any) => toExperiment(item, bookingCounts)))
+      setLoadError(false)
     } catch (err) {
       console.error('Error fetching experiments:', err)
-      setExperiments(EXPERIMENTS)
+      setLoadError(true)
+    } finally {
+      setHasLoaded(true)
     }
     // ログイン状態で読める募集が変わるので、切り替わったら取り直す
   }, [user?.id])
@@ -1292,6 +1291,18 @@ export function Dashboard() {
                 />
               )
             })}
+          </div>
+        ) : !hasLoaded || publicExperiments.length === 0 ? (
+          // 一覧がまだ無い理由（読み込み中・失敗・0件）を分けて伝える
+          <div className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
+            <p className="font-medium text-foreground" role="status">
+              {t(!hasLoaded ? 'listLoading' : loadError ? 'listLoadFailed' : 'listEmpty')}
+            </p>
+            {hasLoaded && loadError && (
+              <Button variant="outline" className="mt-4 rounded-lg" onClick={() => fetchExperiments()}>
+                {t('listReload')}
+              </Button>
+            )}
           </div>
         ) : (
           <div className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">

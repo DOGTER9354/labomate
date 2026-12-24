@@ -64,6 +64,10 @@ export const translations: Record<string, Record<Language, string>> = {
     ja: '件の募集',
     en: 'studies',
   },
+  listLoading: { ja: '読み込み中…', en: 'Loading…' },
+  listLoadFailed: { ja: '募集を読み込めませんでした', en: 'Could not load studies' },
+  listReload: { ja: '再読み込み', en: 'Reload' },
+  listEmpty: { ja: '現在、募集はありません', en: 'No studies are open right now' },
   noResultsTitle: {
     ja: '条件に一致する実験が見つかりませんでした',
     en: 'No experiments match your search',
