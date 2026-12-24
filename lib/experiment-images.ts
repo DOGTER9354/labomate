@@ -10,8 +10,8 @@ export function experimentImageUrl(path: string): string {
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
 }
 
-/** 長辺 1600px の JPEG に作り直す。撮影位置（GPS）などの情報もここで落ちる */
-async function toJpeg(file: File): Promise<Blob> {
+/** 長辺 maxEdge（既定 1600px）の JPEG に作り直す。撮影位置（GPS）などの情報もここで落ちる */
+async function toJpeg(file: File, maxEdge: number): Promise<Blob> {
   const unreadable = new Error(
     `「${file.name}」は読み込めない形式です。JPEG か PNG の画像を選んでください。`
   )
@@ -19,7 +19,7 @@ async function toJpeg(file: File): Promise<Blob> {
     throw unreadable
   })
 
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height))
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
   canvas.height = Math.max(1, Math.round(bitmap.height * scale))
@@ -38,10 +38,14 @@ async function toJpeg(file: File): Promise<Blob> {
 }
 
 /** 画像を1枚アップロードして、保存先のパスを返す */
-export async function uploadExperimentImage(userId: string, file: File): Promise<string> {
-  const blob = await toJpeg(file)
+export async function uploadExperimentImage(
+  userId: string,
+  file: File,
+  { maxEdge = MAX_EDGE, prefix = '' }: { maxEdge?: number; prefix?: string } = {}
+): Promise<string> {
+  const blob = await toJpeg(file, maxEdge)
   // crypto.randomUUID は http の LAN アドレスでは使えないので使わない
-  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.jpg`
+  const path = `${userId}/${prefix}${Date.now()}-${Math.random().toString(36).slice(2, 10)}.jpg`
   const { error } = await supabase.storage
     .from(BUCKET)
     .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600' })

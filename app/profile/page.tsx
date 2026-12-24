@@ -57,6 +57,8 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { useLanguage } from '@/lib/language-context'
+import { PublicProfileEditor } from '@/components/labomate/public-profile-editor'
+import { experimentImageUrl } from '@/lib/experiment-images'
 import { useTheme } from '@/lib/theme-context'
 import { useFontSize } from '@/lib/font-size-context'
 import { useAuth } from '@/lib/auth-context'
@@ -177,6 +179,8 @@ export default function ProfilePage() {
   const [history, setHistory] = useState<ApplicationRecord[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [avatar, setAvatar] = useState<{ userId: string; path: string | null } | null>(null)
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -373,30 +377,40 @@ export default function ProfilePage() {
       return
     }
 
-    setProfile(formData)
     try {
-      const cached = localStorage.getItem(PROFILE_STORAGE_KEY)
-      const current = cached ? JSON.parse(cached) : {}
-      localStorage.setItem(
-        PROFILE_STORAGE_KEY,
-        JSON.stringify({ ...current, ...formData })
-      )
-
-      await supabase
+      const row = {
+        full_name: formData.name,
+        real_name_native: formData.realNameNative,
+        real_name_english: formData.realNameEnglish,
+        faculty: formData.faculty,
+        dominant_hand: formData.dominantHand,
+        vision: formData.vision,
+        gender: formData.gender,
+        height: formData.height ? parseInt(formData.height, 10) : null,
+        weight: formData.weight ? parseInt(formData.weight, 10) : null,
+        updated_at: new Date().toISOString(),
+      }
+      const { data: updated, error: updateError } = await supabase
         .from('user_profiles')
-        .update({
-          full_name: formData.name,
-          real_name_native: formData.realNameNative,
-          real_name_english: formData.realNameEnglish,
-          faculty: formData.faculty,
-          dominant_hand: formData.dominantHand,
-          vision: formData.vision,
-          gender: formData.gender,
-          height: formData.height ? parseInt(formData.height, 10) : null,
-          weight: formData.weight ? parseInt(formData.weight, 10) : null,
-          updated_at: new Date().toISOString(),
-        })
+        .update(row)
         .eq('id', user.id)
+        .select('id')
+      if (updateError) throw updateError
+      // まだ行がない人は update が 0 件になるので作成する
+      if (!updated || updated.length === 0) {
+        const { error: insertError } = await supabase
+          .from('user_profiles')
+          .insert({
+            id: user.id,
+            ...row,
+            // ショップ画面で行を作るときと同じ初期値
+            email: user.email,
+            labo_coins: 0,
+            item_pin_count: 0,
+            item_badge_count: 0,
+          })
+        if (insertError) throw insertError
+      }
 
       await supabase.auth.updateUser({
         data: {
@@ -404,6 +418,23 @@ export default function ProfilePage() {
           faculty: formData.faculty,
         },
       })
+    } catch (e) {
+      console.error(e)
+      setSaveError(
+        isJa
+          ? 'サーバーに保存できませんでした。時間をおいてもう一度お試しください。'
+          : 'Could not save your profile. Please try again.'
+      )
+      setTimeout(() => setSaveError(null), 5000)
+      return
+    }
+
+    // サーバーに保存できたときだけ、画面と端末内の控えに反映する
+    setProfile(formData)
+    try {
+      const cached = localStorage.getItem(PROFILE_STORAGE_KEY)
+      const current = cached ? JSON.parse(cached) : {}
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ ...current, ...formData }))
     } catch (e) {
       console.error(e)
     }
@@ -633,7 +664,17 @@ export default function ProfilePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-6">
           <div className="flex items-center gap-4">
             <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20 font-bold text-lg text-primary">
-              {user && profile.name ? profile.name.slice(0, 1) : <User className="size-6 text-muted-foreground" />}
+              {user && avatar?.userId === user.id && avatar.path ? (
+                <img
+                  src={experimentImageUrl(avatar.path)}
+                  alt=""
+                  className="size-full rounded-2xl object-cover"
+                />
+              ) : user && profile.name ? (
+                profile.name.slice(0, 1)
+              ) : (
+                <User className="size-6 text-muted-foreground" />
+              )}
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2">
@@ -713,6 +754,12 @@ export default function ProfilePage() {
           </div>
         </div>
 
+        {saveError && (
+          <div role="alert" className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs font-bold">
+            {saveError}
+          </div>
+        )}
+
         {savedNotice && (
           <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-bold flex items-center gap-2">
             <CheckCircle2 className="size-4 shrink-0" />
@@ -791,6 +838,14 @@ export default function ProfilePage() {
         {/* タブ 1: 基本情報 */}
         {activeTab === 'basic' && (
           <div className="space-y-6">
+            {user && (
+              <PublicProfileEditor
+                key={user.id}
+                userId={user.id}
+                onSaved={(p) => setAvatar({ userId: user.id, path: p.avatarPath })}
+              />
+            )}
+
             {/* 大学ドメイン認証 */}
             <div className="rounded-2xl border bg-card p-5 space-y-3">
               <div className="flex items-center justify-between">

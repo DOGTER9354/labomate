@@ -49,6 +49,8 @@ import {
 } from 'lucide-react'
 import { Experiment } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
+import { fetchPublicProfile, type PublicProfile } from '@/lib/public-profile'
+import { ProfileAvatar } from '@/components/labomate/public-profile-view'
 import { supabase } from '@/lib/supabase'
 import { normalizeCompletionCode } from '@/lib/completion-code'
 import { googleCalendarUrl } from '@/lib/calendar-export'
@@ -368,6 +370,25 @@ export function ExperimentDialog({
       setCopiedGuide(false)
     }
   }, [open])
+
+  // 募集者が公開プロフィールを公開していれば、募集者の行を出す
+  const organizerId = experiment?.createdBy
+  const [organizer, setOrganizer] = useState<{ id: string; profile: PublicProfile } | null>(null)
+  useEffect(() => {
+    if (!open || !organizerId) return
+    let cancelled = false
+    fetchPublicProfile(organizerId)
+      .then((profile) => {
+        if (cancelled) return
+        setOrganizer(profile?.isPublic ? { id: organizerId, profile } : null)
+      })
+      .catch(() => {
+        if (!cancelled) setOrganizer(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, organizerId])
 
   if (!experiment) return null
 
@@ -961,6 +982,17 @@ export function ExperimentDialog({
           <p className="text-xs text-muted-foreground font-medium">
             {expAny.labName || expAny.lab_name || expAny.organizer || '研究室'}
           </p>
+
+          {organizer && organizer.id === organizerId && (
+            <Link
+              href={`/u/${organizer.id}`}
+              className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ProfileAvatar path={organizer.profile.avatarPath} className="size-6" />
+              <span>募集者:</span>
+              <span className="font-bold text-primary">{organizer.profile.displayName}</span>
+            </Link>
+          )}
 
           <DialogTitle className="text-base sm:text-lg font-bold text-foreground leading-snug">
             {experiment.title}

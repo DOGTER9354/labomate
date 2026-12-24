@@ -67,6 +67,8 @@ export interface TimeSlot {
 
 export interface Experiment {
   id: string
+  /** 募集を作ったユーザーのID */
+  createdBy?: string
   title: string
   /** 代表カテゴリ（categories の1つ目） */
   category: ExperimentCategory

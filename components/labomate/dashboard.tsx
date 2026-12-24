@@ -387,6 +387,7 @@ export function Dashboard() {
 
           return {
             id: item.id,
+            createdBy: item.created_by || undefined,
             title: item.title || '無題の実験',
             category: categories[0],
             categories,
