@@ -1781,9 +1781,17 @@ export default function ProfilePage() {
                     <span>各大学の研究倫理規程・個人情報保護法に準拠</span>
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between pb-3 border-b">
                   <span className="text-muted-foreground">バージョン</span>
                   <span className="font-mono text-muted-foreground">v1.0.0 (Academic Release)</span>
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <Link href="/terms" className="font-bold text-primary underline">
+                    {isJa ? '利用規約' : 'Terms of Service'}
+                  </Link>
+                  <Link href="/privacy" className="font-bold text-primary underline">
+                    {isJa ? 'プライバシーポリシー' : 'Privacy Policy'}
+                  </Link>
                 </div>
               </div>
             </section>
