@@ -50,6 +50,7 @@ import {
 import { Experiment } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
 import { fetchPublicProfile, type PublicProfile } from '@/lib/public-profile'
+import { ReportExperiment } from '@/components/labomate/report-experiment'
 import { ProfileAvatar } from '@/components/labomate/public-profile-view'
 import { supabase } from '@/lib/supabase'
 import { normalizeCompletionCode } from '@/lib/completion-code'
@@ -1903,6 +1904,10 @@ export function ExperimentDialog({
               </Button>
             </div>
           </div>
+        )}
+
+        {experiment.createdBy !== user?.id && (
+          <ReportExperiment key={String(experiment.id)} experimentId={String(experiment.id)} />
         )}
       </DialogContent>
     </Dialog>

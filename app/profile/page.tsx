@@ -64,6 +64,7 @@ import { useTheme } from '@/lib/theme-context'
 import { useFontSize } from '@/lib/font-size-context'
 import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
+import { INQUIRY_MESSAGE_MAX } from '@/lib/report'
 import { AuthGuardDialog } from '@/components/labomate/auth-guard-dialog'
 import { KeioGuardDialog } from '@/components/labomate/keio-guard-dialog'
 import { verifyAcademicEmail } from '@/lib/academic-auth'
@@ -578,18 +579,14 @@ export default function ProfilePage() {
 
     setContactLoading(true)
     try {
-      const targetEmail = academicEmail || profile.email
-      const targetName = profile.realNameNative
-        ? `${profile.realNameNative} (${profile.name})`
-        : profile.name
-
+      const { data: sessionData } = await supabase.auth.getSession()
       const res = await fetch('/api/contact', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session?.access_token ?? ''}`,
+        },
         body: JSON.stringify({
-          userId: user?.id,
-          userName: targetName,
-          userEmail: targetEmail,
           category: contactCategory,
           message: contactMessage.trim(),
         }),
@@ -1893,6 +1890,7 @@ export default function ProfilePage() {
                 <label className="font-bold text-foreground">お問い合わせ内容 *</label>
                 <textarea
                   required
+                  maxLength={INQUIRY_MESSAGE_MAX}
                   rows={5}
                   placeholder="不具合の発生箇所や、ご要望・ご質問の詳細をご記入ください。"
                   value={contactMessage}
