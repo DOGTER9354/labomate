@@ -415,8 +415,11 @@ export function CreateExperimentDialog({
         }))
       )
 
-      setTotalSpots(Number(initialData.spots_total || initialData.spotsTotal || 0))
-      setIsTotalManuallyEdited(true)
+      const savedTotal = Number(initialData.spots_total || initialData.spotsTotal || 0)
+      setTotalSpots(savedTotal)
+      // 合計がスロットの合計と同じなら、枠を増減したときに合計も追従させる
+      const slotSum = parsedSlots.reduce((sum, s) => sum + Number(s.capacity || 1), 0)
+      setIsTotalManuallyEdited(savedTotal !== slotSum)
     } else {
       applyDraft(BLANK_DRAFT)
       setHasSavedCode(false)

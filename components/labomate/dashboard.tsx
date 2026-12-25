@@ -389,16 +389,6 @@ export function Dashboard() {
                 .update({ status: '期限切れ（未回答）' })
                 .eq('id', app.id)
 
-              if (matchedExp) {
-                const total = Number(matchedExp.spots_total ?? matchedExp.spotsTotal ?? 10)
-                const currentLeft = Number(matchedExp.spots_left ?? matchedExp.spotsLeft ?? 0)
-                const nextLeft = Math.min(total, currentLeft + 1)
-
-                await supabase
-                  .from('experiments')
-                  .update({ spots_left: nextLeft })
-                  .eq('id', matchedExp.id)
-              }
               continue
             }
           }
@@ -469,8 +459,10 @@ export function Dashboard() {
         }
       }
 
-      setExperiments(rows.map((item: any) => toExperiment(item, bookingCounts)))
+      const next: Experiment[] = rows.map((item: any) => toExperiment(item, bookingCounts))
+      setExperiments(next)
       setLoadError(false)
+      return next
     } catch (err) {
       console.error('Error fetching experiments:', err)
       setLoadError(true)
@@ -734,6 +726,12 @@ export function Dashboard() {
     nextOnlineBooking && !nextOnlineIsLongTerm
       ? formatRemainingTime(nextOnlineBooking.applied_at, nextOnlineExpiryHours, nowMs)
       : null
+
+  // 定員で予約できなかったら、開いている詳細の残り枠も最新にする
+  const handleCapacityError = async (experimentId: string) => {
+    const latest = (await fetchExperiments())?.find((e) => String(e.id) === experimentId)
+    if (latest) setSelected((prev) => (prev && String(prev.id) === experimentId ? latest : prev))
+  }
 
   const handleConfirmBooking = (experimentId: string, slotId: string) => {
     setBookings((prev) => ({ ...prev, [experimentId]: slotId }))
@@ -1344,6 +1342,7 @@ export function Dashboard() {
         onOpenChange={handleDialogOpenChange}
         bookedSlotId={selected ? bookings[selected.id] : undefined}
         onConfirm={handleConfirmBooking}
+        onCapacityError={handleCapacityError}
       />
 
       {/* 新規募集作成モーダル */}

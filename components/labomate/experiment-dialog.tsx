@@ -64,6 +64,8 @@ interface ExperimentDialogProps {
   onOpenChange: (open: boolean) => void
   bookedSlotId?: string
   onConfirm?: (experimentId: string, slotId: string) => void
+  /** 定員に達して予約できなかったとき。残り枠を読み直す */
+  onCapacityError?: (experimentId: string) => void
 }
 
 const PROFILE_STORAGE_KEY = 'labomate_user_profile'
@@ -179,6 +181,7 @@ export function ExperimentDialog({
   onOpenChange,
   bookedSlotId,
   onConfirm,
+  onCapacityError,
 }: ExperimentDialogProps) {
   const { user } = useAuth()
 
@@ -765,46 +768,6 @@ export function ExperimentDialog({
           throw applyError
         }
 
-        try {
-          const { data: currentDbExp, error: fetchErr } = await supabase
-            .from('experiments')
-            .select('spots_left, spots_total, slots')
-            .eq('id', experiment.id)
-            .single()
-
-          if (!fetchErr && currentDbExp) {
-            const totalVal = Number(currentDbExp.spots_total ?? 10)
-            const leftVal = Number(currentDbExp.spots_left ?? totalVal)
-            const nextSpotsLeft = Math.max(0, leftVal - 1)
-
-            let dbSlots = currentDbExp.slots
-            if (typeof dbSlots === 'string') {
-              try { dbSlots = JSON.parse(dbSlots) } catch (e) { dbSlots = [] }
-            }
-            let updatedSlots = Array.isArray(dbSlots) ? [...dbSlots] : []
-
-            if (!isOnline && updatedSlots.length > 0 && selectedSlotId) {
-              updatedSlots = updatedSlots.map((slot: any) => {
-                if (String(slot.id) === String(selectedSlotId)) {
-                  const currentBooked = Number(slot.bookedCount ?? slot.currentParticipants ?? 0)
-                  return { ...slot, bookedCount: currentBooked + 1 }
-                }
-                return slot
-              })
-            }
-
-            await supabase
-              .from('experiments')
-              .update({
-                spots_left: nextSpotsLeft,
-                slots: updatedSlots,
-              })
-              .eq('id', experiment.id)
-          }
-        } catch (slotUpdateErr) {
-          console.warn('DB update catch:', slotUpdateErr)
-        }
-
         // 対面は予約した日時、オンラインは回答締切を予定にする（継続実験・期限なしは対象外）
         if (!isLongTerm) {
           const [event] = buildCalendarEvents(
@@ -850,6 +813,11 @@ export function ExperimentDialog({
     } catch (err: any) {
       console.error('Apply error:', err)
       setErrorMessage(err.message || '処理に失敗しました。')
+      // DB の定員チェックに弾かれた場合
+      if (err.message?.includes('定員に達し') || err.message?.includes('この枠は変更または削除')) {
+        setSelectedSlotId(null)
+        onCapacityError?.(String(experiment.id))
+      }
     } finally {
       setLoading(false)
     }
@@ -918,6 +886,9 @@ export function ExperimentDialog({
       (requiresCode
         ? !normalizeCompletionCode(completionCode)
         : !hasOpenedForm || !hasSubmittedSurvey))
+
+  // 募集全体の定員に達している（自分の確保済み回答枠の完了記録は止めない）
+  const isSoldOut = !isOnlineReserved && Number(expAny.spotsLeft ?? expAny.spots_left ?? 1) <= 0
 
   const isBlockedGeneral =
     isBlockedBySingleSlotRule ||
@@ -1886,6 +1857,7 @@ export function ExperimentDialog({
                   loadingProfile ||
                   isBlockedByKeioRule ||
                   isBlockedGeneral ||
+                  isSoldOut ||
                   isOnlineSubmitDisabled ||
                   isProfileMismatched ||
                   !isAllConditionsSatisfied ||
@@ -1897,6 +1869,8 @@ export function ExperimentDialog({
                 className={`text-xs font-bold gap-1.5 min-w-32 ${
                   isProfileMismatched
                     ? 'bg-destructive/80 hover:bg-destructive text-destructive-foreground opacity-50 cursor-not-allowed'
+                    : isSoldOut
+                    ? 'bg-muted text-muted-foreground border border-border disabled:opacity-100'
                     : 'bg-primary text-primary-foreground'
                 }`}
               >
@@ -1914,6 +1888,8 @@ export function ExperimentDialog({
                     ? isLongTerm
                       ? '参加登録済みです'
                       : '応募上限に達しています'
+                    : isSoldOut
+                    ? '定員に達しました'
                     : !isAllConditionsSatisfied
                     ? '参加条件の同意が必要です'
                     : isLongTerm
