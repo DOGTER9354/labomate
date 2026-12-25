@@ -8,6 +8,7 @@ import { FontSizeProvider } from '@/lib/font-size-context'
 import { BottomNav } from '@/components/labomate/bottom-nav'
 import { PwaInstallBanner } from '@/components/labomate/pwa-install-banner'
 import { SITE_URL } from '@/lib/site'
+import { UsageAnalytics } from '@/components/labomate/usage-analytics'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -85,6 +86,7 @@ export default function RootLayout({
             </AuthProvider>
           </FontSizeProvider>
         </ThemeProvider>
+        <UsageAnalytics />
       </body>
     </html>
   )
