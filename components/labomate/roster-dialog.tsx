@@ -99,7 +99,8 @@ export function RosterDialog({
           admin_memo: memoMap.get(item.id) ?? '',
         }))
         const mapped = list.map((item: any) => {
-          if (isOnline && !item.attendance_status) {
+          // DB は最初から「未設定」が入るので、空と同じ扱いにして回答状況を反映する
+          if (isOnline && (!item.attendance_status || item.attendance_status === '未設定')) {
             if (item.status?.includes('回答完了') || item.status === '完了') {
               return { ...item, attendance_status: '提出済み' }
             } else if (item.status?.includes('未提出') || item.status?.includes('無効')) {
