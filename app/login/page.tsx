@@ -108,6 +108,20 @@ export default function LoginPage() {
 
   // Google ログイン
   const handleGoogleSignIn = async () => {
+    // Google は LINE などのアプリ内ブラウザからのログインを禁止しているので、外部ブラウザで開き直す
+    if (/\bLine\//.test(navigator.userAgent)) {
+      setMessage({
+        type: 'error',
+        text: isJa
+          ? 'LINE内のブラウザではGoogleログインできません。開き直したブラウザで、もう一度ボタンを押してください。切り替わらない場合は、画面のメニューから「ブラウザで開く」を選んでください。'
+          : 'Google sign-in does not work inside LINE. Press the button again in your browser. If nothing happens, choose "Open in browser" from the menu.',
+      })
+      const url = new URL(window.location.href)
+      url.searchParams.set('openExternalBrowser', '1')
+      window.location.href = url.toString()
+      return
+    }
+
     try {
       setLoading(true)
       const { error } = await supabase.auth.signInWithOAuth({

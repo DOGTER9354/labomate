@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import Link from 'next/link'
 import { TopNav } from '@/components/labomate/top-nav'
 import { ExperimentCard, type ParticipationStatus } from '@/components/labomate/experiment-card'
 import { ExperimentDialog } from '@/components/labomate/experiment-dialog'
@@ -1322,6 +1323,16 @@ export function Dashboard() {
             </Button>
           </div>
         )}
+
+        {/* Google のブランド確認は、ホームからポリシーへのリンクが必要 */}
+        <footer className="flex justify-center gap-4 border-t pt-4 text-xs text-muted-foreground">
+          <Link href="/terms" className="underline hover:text-foreground">
+            {language === 'ja' ? '利用規約' : 'Terms'}
+          </Link>
+          <Link href="/privacy" className="underline hover:text-foreground">
+            {language === 'ja' ? 'プライバシーポリシー' : 'Privacy Policy'}
+          </Link>
+        </footer>
 
         <div className="h-44 w-full shrink-0" aria-hidden="true" />
       </main>
