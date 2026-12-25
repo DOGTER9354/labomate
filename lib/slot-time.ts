@@ -1,0 +1,52 @@
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * 対面スロットの文字列（例: "12/15 (月) 10:00-10:45"）を日時に変換する。
+ * 年は保存されていないため、応募日から推定する（応募日の60日以上前になる場合は翌年）。
+ */
+export function parseSlotTime(
+  slotTime: string | null,
+  appliedAt: string
+): { start: Date; end?: Date; timeLabel: string; hasTime: boolean } | null {
+  if (!slotTime) return null
+  const md = slotTime.match(/(\d{1,2})\/(\d{1,2})/)
+  if (!md) return null
+  const month = Number(md[1])
+  const day = Number(md[2])
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null
+
+  const applied = new Date(appliedAt)
+  if (isNaN(applied.getTime())) return null
+
+  let year = applied.getFullYear()
+  let date = new Date(year, month - 1, day)
+  if (date.getTime() < applied.getTime() - 60 * DAY_MS) {
+    year += 1
+    date = new Date(year, month - 1, day)
+  }
+  // 2/30 のような存在しない日付は Date が繰り上げるので弾く
+  if (date.getMonth() !== month - 1) return null
+
+  const tm = slotTime.match(/(\d{1,2}):(\d{2})\s*[-–〜~]\s*(\d{1,2}):(\d{2})/)
+  if (!tm) return { start: date, timeLabel: '', hasTime: false }
+
+  date.setHours(Number(tm[1]), Number(tm[2]), 0, 0)
+  const end = new Date(date)
+  end.setHours(Number(tm[3]), Number(tm[4]), 0, 0)
+  if (end.getTime() <= date.getTime()) end.setDate(end.getDate() + 1) // 日またぎ
+  const pad = (s: string) => s.padStart(2, '0')
+  return {
+    start: date,
+    end,
+    timeLabel: `${pad(tm[1])}:${tm[2]}-${pad(tm[3])}:${tm[4]}`,
+    hasTime: true,
+  }
+}
+
+/** 日時が過ぎた対面の予約か。読み取れない日時は、これからの予約として扱う */
+export function isPastSlot(slotTime: string | null, appliedAt: string): boolean {
+  const parsed = parseSlotTime(slotTime, appliedAt)
+  if (!parsed) return false
+  const end = parsed.end ?? new Date(parsed.start.getTime() + DAY_MS)
+  return end.getTime() < Date.now()
+}

@@ -81,6 +81,7 @@ export default function PublicProfilePage() {
             .from('experiments')
             .select('id, title, lab_name, image_paths, slots, survey_url, is_long_term, created_at, owner_verified')
             .eq('created_by', id)
+            .is('withdrawn_at', null)
             .or('is_private.is.null,is_private.eq.false') // 限定公開は載せない
             .order('created_at', { ascending: false })
           if (error) throw error

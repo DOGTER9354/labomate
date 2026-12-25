@@ -72,13 +72,14 @@ export function RosterDialog({
     setLoading(true)
 
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('applications')
         .select('*')
         .eq('experiment_id', experiment.id)
         .neq('status', 'キャンセル済み')
-        .neq('status', '中止・募集終了')
-        .order('applied_at', { ascending: true })
+      // 取り下げた募集は、中止になった予約も記録として表示する
+      if (!experiment.withdrawn_at) query = query.neq('status', '中止・募集終了')
+      const { data, error } = await query.order('applied_at', { ascending: true })
 
       if (error) {
         console.error('Fetch applicants error:', error)
@@ -121,7 +122,7 @@ export function RosterDialog({
     } finally {
       setLoading(false)
     }
-  }, [experiment?.id, open, isOnline])
+  }, [experiment?.id, experiment?.withdrawn_at, open, isOnline])
 
   useEffect(() => {
     if (open) {

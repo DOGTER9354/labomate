@@ -24,6 +24,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useLanguage } from '@/lib/language-context'
+import { isPastSlot } from '@/lib/slot-time'
 import { supabase } from '@/lib/supabase'
 import { CreateExperimentDialog } from '@/components/labomate/create-experiment-dialog'
 import { resolveImagePaths } from '@/lib/experiments'
@@ -129,8 +130,17 @@ export default function ManagePage() {
     }
   }, [authLoading, fetchMyExperiments])
 
+  const activeExperiments = useMemo(
+    () => myExperiments.filter((e) => !e.withdrawn_at),
+    [myExperiments]
+  )
+  const withdrawnExperiments = useMemo(
+    () => myExperiments.filter((e) => e.withdrawn_at),
+    [myExperiments]
+  )
+
   const fetchCalendarApps = useCallback(async () => {
-    const ids = myExperiments.map((e) => e.id)
+    const ids = activeExperiments.map((e) => e.id)
     if (ids.length === 0) {
       setCalendarApps([])
       return
@@ -146,7 +156,7 @@ export default function ManagePage() {
       console.error('Fetch calendar applications error:', e)
       setCalendarApps([])
     }
-  }, [myExperiments])
+  }, [activeExperiments])
 
   useEffect(() => {
     fetchCalendarApps()
@@ -154,40 +164,70 @@ export default function ManagePage() {
 
   const calendarEvents = useMemo(
     () =>
-      buildRecruiterEvents(myExperiments, calendarApps, {
+      buildRecruiterEvents(activeExperiments, calendarApps, {
         deadline: isJa ? '募集締切日' : 'Closing date',
         applicants: (count, capacity) =>
           isJa
             ? `応募 ${count}${capacity ? `/${capacity}` : ''}名`
             : `${count}${capacity ? `/${capacity}` : ''} applicant${count === 1 ? '' : 's'}`,
       }),
-    [myExperiments, calendarApps, isJa]
+    [activeExperiments, calendarApps, isJa]
   )
 
-  // 削除・取り下げ実行処理
+  // 取り下げ実行処理。行は消さずに非表示にして、参加記録を残す
   const handleConfirmDelete = async () => {
     if (!deletingId || !user) return
     setIsDeleting(true)
 
     try {
-      const { error: dbError } = await supabase
+      const target = myExperiments.find((exp) => exp.id === deletingId)
+      const withdrawnAt = new Date().toISOString()
+      // 先に取り下げて、新しい予約が入らないようにする
+      const { data: updated, error: dbError } = await supabase
         .from('experiments')
-        .delete()
+        .update({ withdrawn_at: withdrawnAt, image_paths: [] })
         .eq('id', deletingId)
         .eq('created_by', user.id)
+        .select('id')
 
       if (dbError) throw dbError
+      if (!updated?.length) throw new Error('募集の取り下げに失敗しました。')
 
-      const deleted = myExperiments.find((exp) => exp.id === deletingId)
-      removeUnusedImages(user.id, resolveImagePaths(deleted?.image_paths))
+      removeUnusedImages(user.id, resolveImagePaths(target?.image_paths))
 
-      await supabase
+      // これから参加する予約だけを中止にする（完了した記録と、終わった対面の枠は変えない）
+      const { data: active, error: activeError } = await supabase
         .from('applications')
-        .update({ status: '中止・募集終了' })
+        .select('id, slot_id, slot_time, format, applied_at')
         .eq('experiment_id', deletingId)
+        .or('status.eq.確定,status.like.*回答中*')
+      const cancelIds = (active || [])
+        .filter(
+          (a) =>
+            a.format === 'オンライン' ||
+            a.slot_id === 'online_survey' ||
+            !isPastSlot(a.slot_time, a.applied_at)
+        )
+        .map((a) => a.id)
+      let appError = activeError
+      if (!appError && cancelIds.length > 0) {
+        const { error } = await supabase
+          .from('applications')
+          .update({ status: '中止・募集終了' })
+          .in('id', cancelIds)
+        appError = error
+      }
 
-      setMyExperiments((prev) => prev.filter((exp) => exp.id !== deletingId))
+      setMyExperiments((prev) =>
+        prev.map((exp) =>
+          exp.id === deletingId ? { ...exp, withdrawn_at: withdrawnAt, image_paths: [] } : exp
+        )
+      )
       setDeletingId(null)
+      if (appError) {
+        console.error('Cancel applications error:', appError)
+        alert('募集は取り下げましたが、予約を中止にできませんでした。参加予定の方へ直接連絡してください。')
+      }
     } catch (err: any) {
       console.error('Delete experiment error:', err)
       alert(err.message || '募集の取り下げに失敗しました。')
@@ -254,7 +294,7 @@ export default function ManagePage() {
         </section>
 
         {/* 募集カレンダー（募集が1件以上ある場合のみ・初期は折りたたみ） */}
-        {user && myExperiments.length > 0 && (
+        {user && activeExperiments.length > 0 && (
           <RecruiterCalendar
             events={calendarEvents}
             onOpenRoster={(expId) => {
@@ -271,7 +311,7 @@ export default function ManagePage() {
             <h2 className="text-sm font-bold text-foreground flex items-center gap-1.5">
               <span>{isJa ? 'あなたの募集中の実験' : 'Your Active Studies'}</span>
               <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                {myExperiments.length}
+                {activeExperiments.length}
               </Badge>
             </h2>
           </div>
@@ -301,7 +341,7 @@ export default function ManagePage() {
                 </Button>
               </Link>
             </div>
-          ) : myExperiments.length === 0 ? (
+          ) : activeExperiments.length === 0 ? (
             <div className="rounded-2xl border border-dashed bg-card/40 p-8 text-center space-y-2">
               <p className="text-xs font-bold text-foreground">
                 {isJa ? '現在募集中の実験はありません' : 'No active recruitments'}
@@ -321,7 +361,7 @@ export default function ManagePage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3.5">
-              {myExperiments.map((exp) => (
+              {activeExperiments.map((exp) => (
                 <div
                   key={exp.id}
                   className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors shadow-xs ${
@@ -442,6 +482,30 @@ export default function ManagePage() {
             </div>
           )}
         </section>
+
+        {/* 取り下げた募集（参加記録の確認用） */}
+        {user && withdrawnExperiments.length > 0 && (
+          <details className="rounded-xl border bg-card p-4 text-xs">
+            <summary className="cursor-pointer font-bold text-muted-foreground">
+              {isJa ? '取り下げた募集' : 'Withdrawn studies'}（{withdrawnExperiments.length}）
+            </summary>
+            <ul className="mt-3 space-y-2">
+              {withdrawnExperiments.map((exp) => (
+                <li key={exp.id} className="flex items-center justify-between gap-2 border-t pt-2">
+                  <span className="truncate">{exp.title}</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleOpenRoster(exp)}
+                    className="h-7 shrink-0 text-xs"
+                  >
+                    {isJa ? '名簿を見る' : 'Roster'}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </main>
 
       {/* 名簿・枠確認ダイアログ */}
@@ -472,8 +536,9 @@ export default function ManagePage() {
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
-              「<strong className="text-foreground">{deletingTitle}</strong>」の募集を終了・削除します。
-              データベースから削除され、被験者からの新規応募を受け付けなくなります。
+              「<strong className="text-foreground">{deletingTitle}</strong>」の募集を取り下げます。
+              一覧と共有リンクから非表示になり、これからの予約は「中止・募集終了」になります。参加記録は残ります。
+              参加予定の方には自動で通知されないので、直接連絡してください。画像は削除されます。
             </p>
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -494,7 +559,7 @@ export default function ManagePage() {
                 className="h-8 text-xs font-bold gap-1"
               >
                 {isDeleting && <Loader2 className="size-3 animate-spin" />}
-                <span>{isJa ? '取り下げる' : 'Delete'}</span>
+                <span>{isJa ? '取り下げる' : 'Withdraw'}</span>
               </Button>
             </div>
           </div>

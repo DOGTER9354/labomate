@@ -816,7 +816,7 @@ export function ExperimentDialog({
       console.error('Apply error:', err)
       setErrorMessage(err.message || '処理に失敗しました。')
       // DB の定員チェックに弾かれた場合
-      if (err.message?.includes('定員に達し') || err.message?.includes('この枠は変更または削除')) {
+      if (err.message?.includes('定員に達し') || err.message?.includes('この枠は変更または削除') || err.message?.includes('取り下げられました')) {
         setSelectedSlotId(null)
         onCapacityError?.(String(experiment.id))
       }

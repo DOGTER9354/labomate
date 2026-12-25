@@ -460,7 +460,8 @@ export function Dashboard() {
         }
       }
 
-      const next: Experiment[] = rows.map((item: any) => toExperiment(item, bookingCounts))
+      // 取り下げた募集は、本人や参加者には DB から読めるので、一覧からはここで外す
+      const next: Experiment[] = rows.filter((item: any) => !item.withdrawn_at).map((item: any) => toExperiment(item, bookingCounts))
       setExperiments(next)
       setLoadError(false)
       return next
