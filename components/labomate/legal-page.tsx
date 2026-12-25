@@ -31,7 +31,7 @@ export function LegalPage({
         </Link>
         <header className="space-y-2">
           <h1 className="text-xl font-bold">{title}</h1>
-          <p className="text-xs text-muted-foreground">制定日：2026年12月24日　改定日：2026年12月25日　CoLabo 運営チーム</p>
+          <p className="text-xs text-muted-foreground">制定日：2026年12月24日　改定日：2026年12月26日　CoLabo 運営チーム</p>
           <p className="text-sm leading-relaxed">{intro}</p>
         </header>
         {sections.map((section) => (

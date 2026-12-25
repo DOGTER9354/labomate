@@ -48,5 +48,26 @@ export function isPastSlot(slotTime: string | null, appliedAt: string): boolean 
   const parsed = parseSlotTime(slotTime, appliedAt)
   if (!parsed) return false
   const end = parsed.end ?? new Date(parsed.start.getTime() + DAY_MS)
-  return end.getTime() < Date.now()
+  // 枠の時刻は日本時間。サーバー（UTC）でも同じ結果になるように直して比べる
+  const jstEnd = end.getTime() - end.getTimezoneOffset() * 60_000 - 9 * 3600_000
+  return jstEnd < Date.now()
+}
+
+/** これから参加する予定がある予約か（完了・中止などは含めない） */
+export function isUpcomingBooking(
+  app: {
+    status: string | null
+    slot_id?: string | null
+    slot_time: string | null
+    format?: string | null
+    applied_at: string
+  },
+  exp: { is_long_term?: boolean | null; expiry_hours?: number | null } | null | undefined
+): boolean {
+  if (app.status !== '確定' && !app.status?.includes('回答中')) return false
+  const isOnline = app.format === 'オンライン' || app.slot_id === 'online_survey'
+  if (!isOnline) return !isPastSlot(app.slot_time, app.applied_at)
+  if (!exp || exp.is_long_term) return true
+  const hours = exp.expiry_hours ?? 24
+  return hours <= 0 || Date.now() - new Date(app.applied_at).getTime() < hours * 3600_000
 }

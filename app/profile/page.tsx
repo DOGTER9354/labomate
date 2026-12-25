@@ -65,6 +65,7 @@ import { useFontSize } from '@/lib/font-size-context'
 import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
 import { INQUIRY_MESSAGE_MAX } from '@/lib/report'
+import { DeleteAccount } from '@/components/labomate/delete-account'
 import { AuthGuardDialog } from '@/components/labomate/auth-guard-dialog'
 import { KeioGuardDialog } from '@/components/labomate/keio-guard-dialog'
 import { verifyAcademicEmail } from '@/lib/academic-auth'
@@ -1789,6 +1790,8 @@ export default function ProfilePage() {
                 </div>
               </div>
             </section>
+
+            {user && <DeleteAccount />}
           </div>
         )}
       </main>
