@@ -3,6 +3,7 @@ import { Dashboard } from '@/components/labomate/dashboard'
 import { supabase } from '@/lib/supabase'
 import { resolveImagePaths } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
+import { SITE_URL } from '@/lib/site'
 
 // 共有リンク（?exp=<id>）のプレビュー画像を、募集の表紙にする。
 // 画像が無いときは何も返さず、layout.tsx の共通設定（CoLabo アイコン）を使う。
@@ -30,7 +31,7 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
-      url: `https://labomate.vercel.app/?exp=${encodeURIComponent(exp)}`,
+      url: `${SITE_URL}/?exp=${encodeURIComponent(exp)}`,
       siteName: 'CoLabo',
       images,
       locale: 'ja_JP',

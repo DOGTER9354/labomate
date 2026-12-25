@@ -7,10 +7,12 @@ import { AuthProvider } from '@/lib/auth-context'
 import { FontSizeProvider } from '@/lib/font-size-context'
 import { BottomNav } from '@/components/labomate/bottom-nav'
 import { PwaInstallBanner } from '@/components/labomate/pwa-install-banner'
+import { SITE_URL } from '@/lib/site'
 
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'CoLabo (コラボ) | 学内研究・プロジェクト共創プラットフォーム',
   description: 'SFC発の被験者募集＆プロジェクトメンバーマッチングプラットフォーム',
   manifest: '/manifest.json',
@@ -27,7 +29,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'CoLabo (コラボ) | SFC学内研究・プロジェクト共創プラットフォーム',
     description: 'SFC発の被験者募集＆プロジェクトマッチングプラットフォーム',
-    url: 'https://labomate.vercel.app',
+    url: SITE_URL,
     siteName: 'CoLabo',
     images: [
       {

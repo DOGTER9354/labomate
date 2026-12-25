@@ -3,7 +3,7 @@
  * 書き出し時点のスナップショットで、あとからの変更は外部カレンダーに反映されない。
  */
 
-export const APP_URL = 'https://labomate.vercel.app'
+import { SITE_URL } from '@/lib/site'
 
 /** 書き出しに必要な予定の最小項目（month-calendar の CalendarEvent と互換） */
 export interface ExportableEvent {
@@ -64,7 +64,7 @@ function buildDescription(ev: ExportableEvent): string {
   const lines = []
   if (ev.detail) lines.push(ev.detail)
   if (ev.reward) lines.push(`謝礼: ${ev.reward}`)
-  lines.push(`CoLabo: ${APP_URL}/?exp=${encodeURIComponent(ev.experimentId)}`)
+  lines.push(`CoLabo: ${SITE_URL}/?exp=${encodeURIComponent(ev.experimentId)}`)
   return lines.join('\n')
 }
 
@@ -104,6 +104,7 @@ export function buildIcs(events: ExportableEvent[], now: Date = new Date()): str
   for (const ev of events) {
     const range = getEventRange(ev)
     lines.push('BEGIN:VEVENT')
+    // UID は変えない（変えると、取り込み直した人の予定が二重になる）
     lines.push(`UID:${ev.id}@labomate.vercel.app`)
     lines.push(`DTSTAMP:${formatUtc(now)}`)
     if (range.allDay) {
