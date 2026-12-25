@@ -7,8 +7,23 @@ import type { User } from '@supabase/supabase-js'
 import { getAdminClient } from '@/lib/supabase-admin'
 
 export const CODE_TTL_MS = 15 * 60 * 1000
-export const RESEND_INTERVAL_MS = 60 * 1000
+export const RESEND_INTERVAL_SEC = 60
 export const MAX_ATTEMPTS = 5
+
+/**
+ * 大学メールアドレスを1件だけ受け付け、@ より後ろのドメインで判定する。
+ * 文字列全体で判定すると `x.ac.jp@gmail.com` や `a@gmail.com,b@keio.jp` が通ってしまう。
+ */
+export function parseAcademicEmail(input: unknown): { email: string; institutionName: string } | null {
+  const email = String(input ?? '').trim().toLowerCase()
+  if (email.length > 254) return null
+  const match = /^[a-z0-9._%+'-]+@((?:[a-z0-9-]+\.)+[a-z]{2,})$/.exec(email)
+  if (!match) return null
+  const domain = match[1]
+  if (domain === 'keio.jp' || domain === 'sfc.keio.ac.jp') return { email, institutionName: '慶應義塾大学' }
+  if (domain.endsWith('.ac.jp')) return { email, institutionName: '大学・研究機関' }
+  return null
+}
 
 /** 重複判定用に正規化：前後の空白除去・小文字化・`+タグ` の除去（Taro+x@keio.jp → taro@keio.jp） */
 export function normalizeAcademicEmail(email: string): string {
@@ -102,6 +117,17 @@ function buildMail(code: string, institutionName: string) {
   }
 }
 
+/** Resend が送信を断ったとき。name は Resend のエラー種別（daily_quota_exceeded など） */
+export class ResendError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    detail: string
+  ) {
+    super(`Resend error ${status} ${code}: ${detail}`)
+  }
+}
+
 /** 認証コードのメールを送る。失敗したら例外を投げる（呼び出し側でコードを破棄してエラーを返す） */
 export async function sendAcademicCodeMail(to: string, code: string, institutionName: string): Promise<void> {
   const provider = resolveProvider()
@@ -120,7 +146,11 @@ export async function sendAcademicCodeMail(to: string, code: string, institution
     })
     if (!res.ok) {
       const detail = await res.text().catch(() => '')
-      throw new Error(`Resend error ${res.status}: ${detail.slice(0, 200)}`)
+      let name = ''
+      try {
+        name = String(JSON.parse(detail).name ?? '')
+      } catch {}
+      throw new ResendError(res.status, name, detail.slice(0, 200))
     }
     return
   }

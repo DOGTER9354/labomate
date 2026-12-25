@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -37,6 +37,22 @@ export function KeioGuardDialog({
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [devHint, setDevHint] = useState<string | null>(null)
+  // 再送できるようになる時刻。ダイアログを閉じたり画面を戻ったりしても保つ
+  const [resendAt, setResendAt] = useState(0)
+  const [cooldown, setCooldown] = useState(0)
+
+  useEffect(() => {
+    const update = () => {
+      const left = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000))
+      setCooldown(left)
+      return left
+    }
+    if (update() === 0) return
+    const timer = setInterval(() => {
+      if (update() === 0) clearInterval(timer)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [resendAt])
 
   // API 呼び出し用：ログイン中セッションのアクセストークン（サーバー側で本人確認に使う）
   const getAuthHeaders = async (): Promise<Record<string, string>> => {
@@ -71,6 +87,9 @@ export function KeioGuardDialog({
       })
 
       const data = await res.json()
+      if (data.retryAfter) {
+        setResendAt(Date.now() + data.retryAfter * 1000)
+      }
       if (!res.ok) {
         throw new Error(data.error || 'コードの送信に失敗しました。')
       }
@@ -79,6 +98,7 @@ export function KeioGuardDialog({
       if (data.devCode) {
         setDevHint(`【テスト用コード】: ${data.devCode}`)
       }
+      setCode('')
       setStep('input_code')
     } catch (err: any) {
       setErrorMsg(err.message)
@@ -211,12 +231,12 @@ export function KeioGuardDialog({
               </Button>
               <Button
                 size="sm"
-                disabled={loading}
+                disabled={loading || cooldown > 0}
                 onClick={handleSendCode}
                 className="text-xs font-bold gap-1.5 bg-primary text-primary-foreground"
               >
                 {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Mail className="size-3.5" />}
-                <span>認証コードを送信</span>
+                <span>{cooldown > 0 ? `あと${cooldown}秒で送信できます` : '認証コードを送信'}</span>
               </Button>
             </div>
           </div>
@@ -265,6 +285,16 @@ export function KeioGuardDialog({
                 <span>{errorMsg}</span>
               </div>
             )}
+
+            <Button
+              variant="link"
+              size="sm"
+              disabled={loading || cooldown > 0}
+              onClick={handleSendCode}
+              className="h-auto p-0 text-xs"
+            >
+              {cooldown > 0 ? `コードを再送する（あと${cooldown}秒）` : 'コードを再送する'}
+            </Button>
 
             <div className="flex items-center justify-between pt-2">
               <Button
