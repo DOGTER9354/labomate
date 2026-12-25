@@ -164,12 +164,11 @@ export function KeioGuardDialog({
     }
   }
 
+  // コード入力の途中で閉じても（画面の外を押した場合など）、開き直すと続きから入力できる
   const handleClose = () => {
     onOpenChange(false)
-    setStep('input_email')
     setErrorMsg(null)
-    setCode('')
-    setDevHint(null)
+    if (step === 'success') setStep('input_email')
   }
 
   return (
