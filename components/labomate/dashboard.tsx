@@ -195,6 +195,7 @@ function toExperiment(item: any, bookingCounts: BookingCount[]): Experiment {
   return {
     id: item.id,
     createdBy: item.created_by || undefined,
+    ownerUnverified: Boolean(item.created_by) && item.owner_verified === false,
     title: item.title || '無題の実験',
     category: categories[0],
     categories,

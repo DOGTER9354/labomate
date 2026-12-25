@@ -56,6 +56,14 @@ export function CategoryBadge({ category }: { category: ExperimentCategory }) {
   )
 }
 
+export function UnverifiedOwnerBadge() {
+  return (
+    <span className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+      大学未認証
+    </span>
+  )
+}
+
 export function RequirementChip({ children }: { children: React.ReactNode }) {
   return (
     <span className="inline-flex items-center rounded-md border bg-muted/50 px-2 py-0.5 text-xs text-secondary-foreground">

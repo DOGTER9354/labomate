@@ -50,6 +50,7 @@ import {
 import { Experiment } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
 import { fetchPublicProfile, type PublicProfile } from '@/lib/public-profile'
+import { UnverifiedOwnerBadge } from '@/components/labomate/experiment-badges'
 import { ReportExperiment } from '@/components/labomate/report-experiment'
 import { ProfileAvatar } from '@/components/labomate/public-profile-view'
 import { supabase } from '@/lib/supabase'
@@ -970,6 +971,13 @@ export function ExperimentDialog({
           <p className="text-xs text-muted-foreground font-medium">
             {expAny.labName || expAny.lab_name || expAny.organizer || '研究室'}
           </p>
+
+          {experiment.ownerUnverified && (
+            <p className="flex items-center gap-1.5 flex-wrap text-[11px] text-muted-foreground">
+              <UnverifiedOwnerBadge />
+              <span>投稿者は大学メール認証をしていません。リンク先や内容を確認してから参加してください。</span>
+            </p>
+          )}
 
           {organizer && organizer.id === organizerId && (
             <Link

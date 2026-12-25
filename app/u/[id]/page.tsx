@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { UnverifiedOwnerBadge } from '@/components/labomate/experiment-badges'
 import { PublicProfileCard } from '@/components/labomate/public-profile-view'
 import { FollowButton } from '@/components/labomate/follow-button'
 import { fetchMyFollowerCount } from '@/lib/follows'
@@ -21,6 +22,7 @@ interface Posting {
   labName: string
   cover: string | null
   ended: boolean
+  unverified: boolean
 }
 
 /** 対面の募集で、すべての枠の日時が過ぎていれば終了。オンライン・継続実験には終了日がない */
@@ -77,7 +79,7 @@ export default function PublicProfilePage() {
         if (nextProfile) {
           const { data, error } = await supabase
             .from('experiments')
-            .select('id, title, lab_name, image_paths, slots, survey_url, is_long_term, created_at')
+            .select('id, title, lab_name, image_paths, slots, survey_url, is_long_term, created_at, owner_verified')
             .eq('created_by', id)
             .or('is_private.is.null,is_private.eq.false') // 限定公開は載せない
             .order('created_at', { ascending: false })
@@ -88,6 +90,7 @@ export default function PublicProfilePage() {
             labName: row.lab_name || '',
             cover: resolveImagePaths(row.image_paths)[0] ?? null,
             ended: isEnded(row),
+            unverified: row.owner_verified === false,
           }))
           nextPostings.sort((a, b) => Number(a.ended) - Number(b.ended))
         }
@@ -166,6 +169,7 @@ export default function PublicProfilePage() {
                           <p className="text-sm font-bold line-clamp-2">{posting.title}</p>
                           <p className="text-[11px] text-muted-foreground truncate">{posting.labName}</p>
                         </div>
+                        {posting.unverified && <UnverifiedOwnerBadge />}
                         {posting.ended && <Badge variant="outline">終了</Badge>}
                       </Link>
                     </li>

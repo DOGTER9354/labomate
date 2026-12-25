@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { Experiment, formatYen, resolveCategories } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
-import { CategoryBadge } from '@/components/labomate/experiment-badges'
+import { CategoryBadge, UnverifiedOwnerBadge } from '@/components/labomate/experiment-badges'
 import { useLanguage } from '@/lib/language-context'
 
 export type ParticipationStatus = 'none' | 'applied' | 'completed'
@@ -188,6 +188,8 @@ export function ExperimentCard({
             {resolveCategories(experiment.categories, experiment.category).map((c) => (
               <CategoryBadge key={c} category={c} />
             ))}
+
+            {experiment.ownerUnverified && <UnverifiedOwnerBadge />}
 
             {isLongTerm && (
               <Badge

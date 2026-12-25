@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import Link from 'next/link'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -186,6 +187,23 @@ export function CreateExperimentDialog({
 
   const [totalSpots, setTotalSpots] = useState<number>(0)
   const [isTotalManuallyEdited, setIsTotalManuallyEdited] = useState(false)
+  // 大学未認証の人だけ入る「今日あと何件投稿できるか」
+  const [postQuota, setPostQuota] = useState<{ used: number; limit: number } | null>(null)
+
+  const refreshPostQuota = useCallback(async () => {
+    const { data } = await supabase.rpc('my_posting_status')
+    setPostQuota(
+      data && data.verified === false ? { used: Number(data.used), limit: Number(data.limit) } : null
+    )
+  }, [])
+
+  // 開くたびに数え直す（別の端末で投稿した分も反映する）
+  useEffect(() => {
+    if (open && userId) void refreshPostQuota()
+  }, [open, userId, refreshPostQuota])
+
+  const postsLeft = postQuota ? Math.max(0, postQuota.limit - postQuota.used) : null
+  const isPostLimitReached = !initialData && postsLeft === 0
 
   const calculatedEndTime = useMemo(() => {
     if (!newSlotStartTime) return ''
@@ -1010,6 +1028,7 @@ export function CreateExperimentDialog({
     } catch (err: any) {
       console.error('Save experiment error:', err)
       setErrorMsg(err.message || '募集の保存に失敗しました。')
+      void refreshPostQuota()
     } finally {
       setLoading(false)
       setConfirmWarningOpen(false)
@@ -1103,6 +1122,23 @@ export function CreateExperimentDialog({
                     : '実施形式（対面 / オンライン）と期間タイプ（単発 / 継続）を選んで募集を作成します。'}
                 </DialogDescription>
               </DialogHeader>
+
+              {!isEditing && postQuota && (
+                <div
+                  aria-live="polite"
+                  className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-foreground space-y-1"
+                >
+                  <p className="font-bold">
+                    今日の投稿：{postQuota.used}件 ／ あと{postsLeft}件投稿できます
+                  </p>
+                  <p className="text-muted-foreground">
+                    大学メール認証がまだのため、募集に「大学未認証」と表示され、投稿は1日{postQuota.limit}件までです（0時にリセット）。
+                    <Link href="/profile" className="ml-1 text-primary underline">
+                      マイページで認証する
+                    </Link>
+                  </p>
+                </div>
+              )}
 
               {draftRestored && (
                 <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
@@ -2222,7 +2258,7 @@ export function CreateExperimentDialog({
                   <Button
                     type="submit"
                     size="sm"
-                    disabled={loading || uploadingImages || totalSpots <= 0}
+                    disabled={loading || uploadingImages || totalSpots <= 0 || isPostLimitReached}
                     className="text-xs font-bold gap-1.5 bg-primary text-primary-foreground min-w-32 h-9 px-4"
                   >
                     {loading && <Loader2 className="size-3.5 animate-spin" />}
