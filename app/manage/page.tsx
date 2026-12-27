@@ -289,7 +289,7 @@ export default function ManagePage() {
             className="h-9 px-4 text-xs font-bold gap-1.5 shrink-0 bg-primary text-primary-foreground shadow-sm self-start sm:self-auto"
           >
             <Plus className="size-4 stroke-[2.5]" />
-            <span>{isJa ? '＋ 新しい実験を募集する' : 'Launch New Study'}</span>
+            <span>{isJa ? '新しい実験を募集する' : 'Launch New Study'}</span>
           </Button>
         </section>
 
