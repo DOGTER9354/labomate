@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import { useLanguage } from '@/lib/language-context'
 import { isPastSlot } from '@/lib/slot-time'
 import { supabase } from '@/lib/supabase'
@@ -37,6 +38,22 @@ import {
   buildRecruiterEvents,
   type RecruiterCalendarApplication,
 } from '@/components/labomate/recruiter-calendar'
+
+/** 取り下げで中止になる予約（これから参加するもの。完了した記録と、終わった対面の枠は含めない） */
+async function fetchActiveBookings(experimentId: string) {
+  const { data, error } = await supabase
+    .from('applications')
+    .select('id, applicant_id, applicant_email, slot_id, slot_time, format, applied_at')
+    .eq('experiment_id', experimentId)
+    .or('status.eq.確定,status.like.*回答中*')
+  const active = (data || []).filter(
+    (a) =>
+      a.format === 'オンライン' ||
+      a.slot_id === 'online_survey' ||
+      !isPastSlot(a.slot_time, a.applied_at)
+  )
+  return { data: active, error }
+}
 
 export default function ManagePage() {
   const router = useRouter()
@@ -70,6 +87,9 @@ export default function ManagePage() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deletingTitle, setDeletingTitle] = useState<string>('')
   const [isDeleting, setIsDeleting] = useState(false)
+  // 中止になる参加者の人数。null は確認中
+  const [affected, setAffected] = useState<number | 'unknown' | null>(null)
+  const [confirmText, setConfirmText] = useState('')
 
   // 名簿確認ダイアログ用ステート
   const [rosterExp, setRosterExp] = useState<any | null>(null)
@@ -174,6 +194,34 @@ export default function ManagePage() {
     [activeExperiments, calendarApps, isJa]
   )
 
+  // 確認画面に出す、中止になる参加者の人数
+  useEffect(() => {
+    setAffected(null)
+    setConfirmText('')
+    if (!deletingId) return
+    let cancelled = false
+    fetchActiveBookings(deletingId).then(({ data, error }) => {
+      if (cancelled) return
+      if (error) {
+        console.error('Count bookings error:', error)
+        setAffected('unknown')
+        return
+      }
+      // 1人が複数の枠を予約していても、1名と数える
+      setAffected(new Set(data.map((a) => a.applicant_id || a.applicant_email || a.id)).size)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [deletingId])
+
+  const deletingTarget = myExperiments.find((exp) => exp.id === deletingId)
+  // 継続の実験で参加中の人がいる（または人数を確認できない）ときは、入力してもらう
+  const needsConfirmText = Boolean(deletingTarget?.is_long_term) && affected !== null && affected !== 0
+  const confirmWord = isJa ? '取り下げ' : 'withdraw'
+  const canWithdraw =
+    affected !== null && (!needsConfirmText || confirmText.trim().toLowerCase() === confirmWord)
+
   // 取り下げ実行処理。行は消さずに非表示にして、参加記録を残す
   const handleConfirmDelete = async () => {
     if (!deletingId || !user) return
@@ -195,20 +243,8 @@ export default function ManagePage() {
 
       removeUnusedImages(user.id, resolveImagePaths(target?.image_paths))
 
-      // これから参加する予約だけを中止にする（完了した記録と、終わった対面の枠は変えない）
-      const { data: active, error: activeError } = await supabase
-        .from('applications')
-        .select('id, slot_id, slot_time, format, applied_at')
-        .eq('experiment_id', deletingId)
-        .or('status.eq.確定,status.like.*回答中*')
-      const cancelIds = (active || [])
-        .filter(
-          (a) =>
-            a.format === 'オンライン' ||
-            a.slot_id === 'online_survey' ||
-            !isPastSlot(a.slot_time, a.applied_at)
-        )
-        .map((a) => a.id)
+      const { data: active, error: activeError } = await fetchActiveBookings(deletingId)
+      const cancelIds = active.map((a) => a.id)
       let appError = activeError
       if (!appError && cancelIds.length > 0) {
         const { error } = await supabase
@@ -541,6 +577,35 @@ export default function ManagePage() {
               参加予定の方には自動で通知されないので、直接連絡してください。画像は削除されます。
             </p>
 
+            {affected === null && (
+              <p className="text-xs text-muted-foreground">予約を確認しています…</p>
+            )}
+            {typeof affected === 'number' && affected > 0 && (
+              <p className="text-xs font-bold text-destructive">
+                参加予定の{affected}名の予約が中止になります。
+              </p>
+            )}
+            {affected === 'unknown' && (
+              <p className="text-xs font-bold text-destructive">
+                予約の人数を確認できませんでした。参加予定の人がいないか、名簿で確認してください。
+              </p>
+            )}
+
+            {needsConfirmText && (
+              <div className="space-y-1.5">
+                <label htmlFor="withdraw-confirm" className="text-[11px] text-muted-foreground">
+                  継続実験の途中です。取り下げる場合は「{confirmWord}」と入力してください。
+                </label>
+                <Input
+                  id="withdraw-confirm"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  autoComplete="off"
+                  className="h-9 text-sm"
+                />
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button
                 variant="outline"
@@ -555,7 +620,7 @@ export default function ManagePage() {
                 variant="destructive"
                 size="sm"
                 onClick={handleConfirmDelete}
-                disabled={isDeleting}
+                disabled={isDeleting || !canWithdraw}
                 className="h-8 text-xs font-bold gap-1"
               >
                 {isDeleting && <Loader2 className="size-3 animate-spin" />}
