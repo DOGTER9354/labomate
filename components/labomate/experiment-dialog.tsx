@@ -55,6 +55,7 @@ import { ReportExperiment } from '@/components/labomate/report-experiment'
 import { ProfileAvatar } from '@/components/labomate/public-profile-view'
 import { supabase } from '@/lib/supabase'
 import { isSlotStarted } from '@/lib/slot-time'
+import { SlotPicker } from '@/components/labomate/slot-picker'
 import { normalizeCompletionCode } from '@/lib/completion-code'
 import { googleCalendarUrl } from '@/lib/calendar-export'
 import { buildCalendarEvents } from '@/components/labomate/participant-calendar'
@@ -1680,65 +1681,17 @@ export function ExperimentDialog({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    {experiment.slots.map((slot: any) => {
-                      const booked = Number(slot.bookedCount ?? slot.currentParticipants ?? 0)
-                      const capacity = Number(slot.capacity ?? slot.maxParticipants ?? 1)
-                      const isFull = booked >= capacity
-                      const remainingInSlot = Math.max(0, capacity - booked)
-                      const isPast = isSlotStarted(slot.time, slotAnchor)
-
-                      const isAlreadyBookedByMe = userBookedSlots.some((b) => {
-                        if (b.id && slot.id) {
-                          return String(b.id) === String(slot.id)
-                        }
-                        return false
-                      })
-
-                      const isSelected = selectedSlotId === slot.id
-                      const isDisabled =
-                        isPast || isFull || isAlreadyBookedByMe || isBlockedBySingleSlotRule || isBlockedByKeioRule || isProfileMismatched
-
-                      return (
-                        <button
-                          key={slot.id}
-                          type="button"
-                          disabled={isDisabled}
-                          onClick={() => setSelectedSlotId(slot.id)}
-                          className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between ${
-                            isAlreadyBookedByMe
-                              ? 'opacity-85 border-emerald-500/40 bg-emerald-500/10 cursor-not-allowed'
-                              : isPast
-                              ? 'opacity-40 bg-muted/20 border-dashed border-border text-muted-foreground cursor-not-allowed'
-                              : isFull
-                              ? 'opacity-45 cursor-not-allowed bg-muted/10'
-                              : isDisabled
-                              ? 'opacity-40 cursor-not-allowed bg-muted/10'
-                              : isSelected
-                              ? 'border-primary bg-primary/10 text-primary font-bold shadow-xs'
-                              : 'hover:border-foreground/40 bg-card'
-                          }`}
-                        >
-                          <span className={`font-mono ${isPast ? 'line-through text-muted-foreground' : ''}`}>
-                            {slot.time || '日時枠'}
-                          </span>
-                          <div className="flex items-center gap-1.5 text-[10px]">
-                            {isAlreadyBookedByMe ? (
-                              <span className="text-emerald-500 font-bold">
-                                予約済み ({remainingInSlot > 0 ? `残り ${remainingInSlot}枠` : '満員'})
-                              </span>
-                            ) : isPast ? (
-                              <span className="text-rose-500/80 font-semibold">受付終了 (過去枠)</span>
-                            ) : isFull ? (
-                              <span className="text-muted-foreground font-semibold">満員</span>
-                            ) : (
-                              <span className="text-muted-foreground">残り {remainingInSlot}枠</span>
-                            )}
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
+                  <SlotPicker
+                    key={experiment.id}
+                    slots={experiment.slots}
+                    anchor={slotAnchor}
+                    selectedId={selectedSlotId}
+                    onSelect={setSelectedSlotId}
+                    isBookedByMe={(slot) =>
+                      userBookedSlots.some((b) => Boolean(b.id && slot.id) && String(b.id) === String(slot.id))
+                    }
+                    isBlocked={Boolean(isBlockedBySingleSlotRule || isBlockedByKeioRule || isProfileMismatched)}
+                  />
                 </div>
               )
             )}
