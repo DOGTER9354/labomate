@@ -82,6 +82,8 @@ import { useAuth } from '@/lib/auth-context'
 import { buildSlotTime, isSlotStarted, splitSlotTime } from '@/lib/slot-time'
 import { AnalogTimePicker } from '@/components/labomate/analog-time-picker'
 import { SegmentedDatePicker } from '@/components/labomate/segmented-date-picker'
+import { BulkSlotBuilder } from '@/components/labomate/bulk-slot-builder'
+import { hasOverlappingSlots, newSlotIds, sortSlotsByTime } from '@/lib/slot-bulk'
 
 interface CreateExperimentDialogProps {
   open: boolean
@@ -110,6 +112,9 @@ const EXPIRY_OPTIONS = [
 ]
 
 const COMMON_DURATIONS = ['5', '10', '15', '20', '30', '45', '60', '90']
+
+/** 枠と枠の間の休憩の初期値（分） */
+const DEFAULT_BREAK_MINS = 10
 
 const toDateString = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -198,6 +203,9 @@ export function CreateExperimentDialog({
   const [newSlotStartTime, setNewSlotStartTime] = useState<string>('13:00')
   const [newSlotCapacity, setNewSlotCapacity] = useState<number>(3)
   const [allowDuplicateSlot, setAllowDuplicateSlot] = useState<boolean>(false)
+  const [isBulkAdd, setIsBulkAdd] = useState(false)
+  // 「1枠ずつ」と「まとめて作る」で共通。下書きや募集には保存しない
+  const [breakMins, setBreakMins] = useState(DEFAULT_BREAK_MINS)
 
   // 編集中の募集の予約（枠の削除や時刻の変更を制限するため）
   const [slotBookings, setSlotBookings] = useState<SlotBooking[]>([])
@@ -357,6 +365,8 @@ export function CreateExperimentDialog({
 
     setNewSlotCapacity(3)
     setAllowDuplicateSlot(false)
+    setIsBulkAdd(false)
+    setBreakMins(DEFAULT_BREAK_MINS)
 
     if (initialData) {
       const isOnline =
@@ -715,15 +725,27 @@ export function CreateExperimentDialog({
     ])
     setAllowDuplicateSlot(false)
 
-    if (calculatedEndTime) {
-      setNewSlotStartTime(calculatedEndTime)
-      // 0時をまたいだら、次の枠の日付も進める
-      if (calculatedEndTime <= newSlotStartTime) {
-        const next = new Date(`${newSlotDate}T00:00:00`)
-        next.setDate(next.getDate() + 1)
-        setNewSlotDate(toDateString(next))
-      }
-    }
+    // 次の候補は「終了＋休憩」。0時をまたいだら日付も進む
+    const next = new Date(`${newSlotDate}T${newSlotStartTime}:00`)
+    next.setMinutes(next.getMinutes() + (parseInt(durationMins, 10) || 30) + breakMins)
+    setNewSlotStartTime(next.toTimeString().slice(0, 5))
+    setNewSlotDate(toDateString(next))
+  }
+
+  const handleBulkAdd = (times: string[]) => {
+    const ids = newSlotIds(times.length, [
+      ...slots.map((s) => s.id),
+      ...originalSlots.map((s) => s.id),
+      ...slotBookings.map((b) => String(b.slot_id)),
+    ])
+    const capacity = Number(newSlotCapacity) || 1
+    setErrorMsg(null)
+    setSlots((prev) =>
+      sortSlotsByTime(
+        [...prev, ...times.map((time, i) => ({ id: ids[i], time, capacity }))],
+        slotAnchor
+      )
+    )
   }
 
   // 登録済みの枠の日付・開始時刻を直す（長さはそのまま、曜日と終了時刻は自動）
@@ -2254,8 +2276,42 @@ export function CreateExperimentDialog({
                         <span>新しい日時枠を追加</span>
                       </p>
 
-                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
-                        <div className="space-y-1.5 md:col-span-5">
+                      <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-muted/60">
+                        {[false, true].map((bulk) => (
+                          <button
+                            key={String(bulk)}
+                            type="button"
+                            aria-pressed={isBulkAdd === bulk}
+                            onClick={() => setIsBulkAdd(bulk)}
+                            className={`py-1.5 rounded-md text-[11px] font-bold transition-all ${
+                              isBulkAdd === bulk
+                                ? 'bg-background text-foreground shadow-xs'
+                                : 'text-muted-foreground'
+                            }`}
+                          >
+                            {bulk ? 'まとめて作る' : '1枠ずつ'}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* 切り替えても選んだ内容が消えないように、両方を残して隠す */}
+                      <div className={isBulkAdd ? '' : 'hidden'}>
+                        <BulkSlotBuilder
+                          duration={parseInt(durationMins, 10) || 30}
+                          breakMins={breakMins}
+                          onBreakChange={setBreakMins}
+                          capacity={newSlotCapacity}
+                          onCapacityChange={setNewSlotCapacity}
+                          anchor={slotAnchor}
+                          existingTimes={slots.map((s) => s.time)}
+                          isTotalFixed={isTotalManuallyEdited}
+                          onAdd={handleBulkAdd}
+                        />
+                      </div>
+
+                      <div className={isBulkAdd ? 'hidden' : 'space-y-4'}>
+                      <div className="grid grid-cols-2 md:grid-cols-12 gap-3.5 items-end">
+                        <div className="space-y-1.5 col-span-2 md:col-span-7">
                           <Label className="text-[11px] text-muted-foreground font-medium">
                             日付選択 (年/月/日)
                           </Label>
@@ -2265,7 +2321,7 @@ export function CreateExperimentDialog({
                           />
                         </div>
 
-                        <div className="space-y-1.5 md:col-span-4">
+                        <div className="space-y-1.5 col-span-2 md:col-span-5">
                           <Label className="text-[11px] text-muted-foreground font-medium">
                             開始時刻 (所要時間: {durationMins}分)
                           </Label>
@@ -2275,13 +2331,24 @@ export function CreateExperimentDialog({
                           />
                         </div>
 
-                        <div className="space-y-1.5 md:col-span-3">
+                        <div className="space-y-1.5 md:col-span-6">
                           <Label className="text-[11px] text-muted-foreground font-medium">定員（名）</Label>
                           <Input
                             type="number"
                             min="1"
                             value={newSlotCapacity}
                             onChange={(e) => setNewSlotCapacity(parseInt(e.target.value) || 1)}
+                            className="text-xs bg-background font-bold h-10 text-center"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5 md:col-span-6">
+                          <Label className="text-[11px] text-muted-foreground font-medium">休憩（分）</Label>
+                          <Input
+                            type="number"
+                            min="0"
+                            value={breakMins}
+                            onChange={(e) => setBreakMins(Math.max(0, parseInt(e.target.value) || 0))}
                             className="text-xs bg-background font-bold h-10 text-center"
                           />
                         </div>
@@ -2331,6 +2398,7 @@ export function CreateExperimentDialog({
                           </label>
                         </div>
                       )}
+                      </div>
                     </div>
 
                     {/* 登録済みスロット一覧 */}
@@ -2338,6 +2406,12 @@ export function CreateExperimentDialog({
                       <Label className="text-[11px] text-muted-foreground font-medium">
                         登録済みスロット一覧
                       </Label>
+
+                      {hasOverlappingSlots(slots, slotAnchor) && (
+                        <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                          時間が重なっている枠があります。意図していない場合は直してください。
+                        </p>
+                      )}
 
                       {slots.length === 0 ? (
                         <div className="p-5 rounded-xl border border-dashed bg-muted/10 text-center text-xs text-muted-foreground space-y-1">
