@@ -23,6 +23,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { RemainingTime } from '@/components/labomate/remaining-time'
 import { useAuth } from '@/lib/auth-context'
 
 export type BookingModalType = 'in-person' | 'online'
@@ -53,36 +54,6 @@ interface ExpMetaInfo {
   participationFrequency: string
 }
 
-function formatRemainingTime(
-  appliedAt: string,
-  expiryHours: number,
-  nowMs: number
-): { text: string; isUrgent: boolean; isExpired: boolean } {
-  if (expiryHours <= 0) {
-    return { text: '無制限', isUrgent: false, isExpired: false }
-  }
-  const deadlineMs = new Date(appliedAt).getTime() + expiryHours * 60 * 60 * 1000
-  const diffMs = deadlineMs - nowMs
-  if (diffMs <= 0) {
-    return { text: '期限切れ', isUrgent: true, isExpired: true }
-  }
-  const totalSec = Math.floor(diffMs / 1000)
-  const days = Math.floor(totalSec / 86400)
-  const hours = Math.floor((totalSec % 86400) / 3600)
-  const mins = Math.floor((totalSec % 3600) / 60)
-  const secs = totalSec % 60
-
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const text =
-    days > 0
-      ? `${days}日 ${hours}時間${pad(mins)}分${pad(secs)}秒`
-      : hours > 0
-      ? `${hours}時間${pad(mins)}分${pad(secs)}秒`
-      : `${mins}分${pad(secs)}秒`
-
-  return { text, isUrgent: diffMs < 60 * 60 * 1000, isExpired: false }
-}
-
 function formatAppliedDateTime(dateStr: string): string {
   try {
     return new Date(dateStr).toLocaleString('ja-JP', {
@@ -110,7 +81,8 @@ export function MyBookingsDialog({
   const [loading, setLoading] = useState(false)
   const [cancelingId, setCancelingId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  // 回答期限が切れたときに、画面を1回だけ描き直す
+  const [, setExpiredAt] = useState(0)
 
   const [activeTab, setActiveTab] = useState<BookingModalType>(initialType)
 
@@ -120,15 +92,6 @@ export function MyBookingsDialog({
       setNotice(null)
     }
   }, [open, initialType])
-
-  useEffect(() => {
-    if (!open) return
-    setNowMs(Date.now())
-    const timer = setInterval(() => {
-      setNowMs(Date.now())
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [open])
 
   const fetchMyBookings = useCallback(async () => {
     if (!user) {
@@ -380,10 +343,7 @@ export function MyBookingsDialog({
                 const meta = expMetaMap[String(app.experiment_id)]
                 const isLongTerm = Boolean(meta?.isLongTerm)
                 const expExpiry = meta ? meta.expiryHours : 24
-                const remaining =
-                  isOnline && !isLongTerm
-                    ? formatRemainingTime(app.applied_at, expExpiry, nowMs)
-                    : null
+                const hasCountdown = isOnline && !isLongTerm
 
                 return (
                   <div
@@ -459,7 +419,7 @@ export function MyBookingsDialog({
                           )}
                         </div>
                       ) : (
-                        remaining && (
+                        hasCountdown && (
                           <div className="p-2.5 rounded-lg bg-muted/30 border space-y-1 text-[11px]">
                             <div className="flex items-center justify-between">
                               <span className="text-muted-foreground">エントリー日時</span>
@@ -478,17 +438,25 @@ export function MyBookingsDialog({
                                 <Timer className="size-3 text-primary" />
                                 <span>回答残り時間</span>
                               </span>
-                              <span
-                                className={`font-mono font-bold ${
-                                  remaining.isExpired || remaining.isUrgent
-                                    ? 'text-rose-500'
-                                    : expExpiry > 0
-                                    ? 'text-amber-500'
-                                    : 'text-emerald-500'
-                                }`}
+                              <RemainingTime
+                                appliedAt={app.applied_at}
+                                expiryHours={expExpiry}
+                                onExpire={() => setExpiredAt(Date.now())}
                               >
-                                {remaining.text}
-                              </span>
+                                {(remaining) => (
+                                  <span
+                                    className={`font-mono font-bold ${
+                                      remaining.isExpired || remaining.isUrgent
+                                        ? 'text-rose-500'
+                                        : expExpiry > 0
+                                        ? 'text-amber-500'
+                                        : 'text-emerald-500'
+                                    }`}
+                                  >
+                                    {remaining.text}
+                                  </span>
+                                )}
+                              </RemainingTime>
                             </div>
                           </div>
                         )

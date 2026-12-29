@@ -54,6 +54,7 @@ import { UnverifiedOwnerBadge } from '@/components/labomate/experiment-badges'
 import { ReportExperiment } from '@/components/labomate/report-experiment'
 import { ProfileAvatar } from '@/components/labomate/public-profile-view'
 import { supabase } from '@/lib/supabase'
+import { RemainingTime } from '@/components/labomate/remaining-time'
 import { isSlotStarted } from '@/lib/slot-time'
 import { SlotPicker } from '@/components/labomate/slot-picker'
 import { normalizeCompletionCode } from '@/lib/completion-code'
@@ -74,36 +75,6 @@ interface ExperimentDialogProps {
 }
 
 const PROFILE_STORAGE_KEY = 'labomate_user_profile'
-
-function formatRemainingTime(
-  appliedAt: string,
-  expiryHours: number,
-  nowMs: number
-): { text: string; isUrgent: boolean; isExpired: boolean } {
-  if (expiryHours <= 0) {
-    return { text: '無制限', isUrgent: false, isExpired: false }
-  }
-  const deadlineMs = new Date(appliedAt).getTime() + expiryHours * 60 * 60 * 1000
-  const diffMs = deadlineMs - nowMs
-  if (diffMs <= 0) {
-    return { text: '期限切れ', isUrgent: true, isExpired: true }
-  }
-  const totalSec = Math.floor(diffMs / 1000)
-  const days = Math.floor(totalSec / 86400)
-  const hours = Math.floor((totalSec % 86400) / 3600)
-  const mins = Math.floor((totalSec % 3600) / 60)
-  const secs = totalSec % 60
-
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const text =
-    days > 0
-      ? `${days}日 ${hours}時間${pad(mins)}分${pad(secs)}秒`
-      : hours > 0
-      ? `${hours}時間${pad(mins)}分${pad(secs)}秒`
-      : `${mins}分${pad(secs)}秒`
-
-  return { text, isUrgent: diffMs < 60 * 60 * 1000, isExpired: false }
-}
 
 function formatAppliedDateTime(dateStr: string): string {
   try {
@@ -162,7 +133,8 @@ export function ExperimentDialog({
   const [copiedShareUrl, setCopiedShareUrl] = useState(false)
   const [copiedGuide, setCopiedGuide] = useState(false)
   const [participantGuide, setParticipantGuide] = useState('')
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  // 回答期限が切れたときに、画面を1回だけ描き直す
+  const [, setExpiredAt] = useState(0)
 
   const [userBookedSlots, setUserBookedSlots] = useState<{ id?: string; time?: string; status?: string }[]>([])
   const [existingOnlineApp, setExistingOnlineApp] = useState<any | null>(null)
@@ -186,15 +158,6 @@ export function ExperimentDialog({
 
   const [checkedAgreements, setCheckedAgreements] = useState<Record<string, boolean>>({})
   const [isConditionsExpanded, setIsConditionsExpanded] = useState(true)
-
-  useEffect(() => {
-    if (!open || !existingOnlineApp) return
-    setNowMs(Date.now())
-    const timer = setInterval(() => {
-      setNowMs(Date.now())
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [open, existingOnlineApp])
 
   // 一覧の読み込み後にコードが設定されることがあるので、開くたびに確認する
   useEffect(() => {
@@ -547,11 +510,6 @@ export function ExperimentDialog({
   const isConfirmedParticipant =
     allUserAppsForThisExp.length > 0 ||
     Boolean(bookedSlotId)
-
-  const remainingInfo =
-    isOnline && !isLongTerm && isOnlineReserved && existingOnlineApp?.applied_at
-      ? formatRemainingTime(existingOnlineApp.applied_at, expiryHours, nowMs)
-      : null
 
   const isBlockedBySingleSlotRule = !allowMultipleSlots && hasInPersonBooking
   const isBlockedOnlineNewEntry = !allowMultipleSlots && isOnline && allUserAppsForThisExp.length > 0 && !isOnlineReserved
@@ -1526,7 +1484,7 @@ export function ExperimentDialog({
                     )}
                   </div>
 
-                  {isOnlineReserved && existingOnlineApp && remainingInfo && (
+                  {isOnline && !isLongTerm && isOnlineReserved && existingOnlineApp?.applied_at && (
                     <div className="p-3 rounded-xl bg-muted/30 border space-y-1.5 text-[11px]">
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">エントリー日時</span>
@@ -1545,17 +1503,25 @@ export function ExperimentDialog({
                           <Timer className="size-3.5 text-primary" />
                           <span>回答残り時間</span>
                         </span>
-                        <span
-                          className={`font-mono font-bold ${
-                            remainingInfo.isExpired || remainingInfo.isUrgent
-                              ? 'text-rose-500'
-                              : expiryHours > 0
-                              ? 'text-amber-500'
-                              : 'text-emerald-500'
-                          }`}
+                        <RemainingTime
+                          appliedAt={existingOnlineApp.applied_at}
+                          expiryHours={expiryHours}
+                          onExpire={() => setExpiredAt(Date.now())}
                         >
-                          {remainingInfo.text}
-                        </span>
+                          {(remaining) => (
+                            <span
+                              className={`font-mono font-bold ${
+                                remaining.isExpired || remaining.isUrgent
+                                  ? 'text-rose-500'
+                                  : expiryHours > 0
+                                  ? 'text-amber-500'
+                                  : 'text-emerald-500'
+                              }`}
+                            >
+                              {remaining.text}
+                            </span>
+                          )}
+                        </RemainingTime>
                       </div>
                     </div>
                   )}

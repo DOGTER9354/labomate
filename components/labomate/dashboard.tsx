@@ -57,6 +57,7 @@ import {
   type ExperimentCategory,
 } from '@/lib/experiments'
 import { supabase } from '@/lib/supabase'
+import { RemainingTime } from '@/components/labomate/remaining-time'
 import { isUpcomingBooking, parseSlotTime } from '@/lib/slot-time'
 import { experimentHref, takeReturnExp } from '@/lib/login-return'
 import { useAuth } from '@/lib/auth-context'
@@ -74,36 +75,6 @@ interface UserApplicationRecord {
   format: string
   status: string
   applied_at: string
-}
-
-function formatRemainingTime(
-  appliedAt: string,
-  expiryHours: number,
-  nowMs: number
-): { text: string; isUrgent: boolean; isExpired: boolean } {
-  if (expiryHours <= 0) {
-    return { text: '無制限', isUrgent: false, isExpired: false }
-  }
-  const deadlineMs = new Date(appliedAt).getTime() + expiryHours * 60 * 60 * 1000
-  const diffMs = deadlineMs - nowMs
-  if (diffMs <= 0) {
-    return { text: '期限切れ', isUrgent: true, isExpired: true }
-  }
-  const totalSec = Math.floor(diffMs / 1000)
-  const days = Math.floor(totalSec / 86400)
-  const hours = Math.floor((totalSec % 86400) / 3600)
-  const mins = Math.floor((totalSec % 3600) / 60)
-  const secs = totalSec % 60
-
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const text =
-    days > 0
-      ? `${days}日 ${hours}時間${pad(mins)}分${pad(secs)}秒`
-      : hours > 0
-      ? `${hours}時間${pad(mins)}分${pad(secs)}秒`
-      : `${mins}分${pad(secs)}秒`
-
-  return { text, isUrgent: diffMs < 60 * 60 * 1000, isExpired: false }
 }
 
 function formatAppliedDateTime(dateStr: string): string {
@@ -285,7 +256,8 @@ export function Dashboard() {
   const [loadError, setLoadError] = useState(false)
   const [userName, setUserName] = useState('周誠')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  // 回答期限が切れたときに、画面を1回だけ描き直す
+  const [, setExpiredAt] = useState(0)
   const initialDeepLinkHandled = useRef(false)
   const sharedLoadFailed = useRef(false)
   const [linkError, setLinkError] = useState<'missing' | 'failed' | null>(null)
@@ -768,20 +740,6 @@ export function Dashboard() {
     return raw !== null && raw !== undefined ? Number(raw) : 24
   }, [nextOnlineExperiment, nextOnlineIsLongTerm])
 
-  useEffect(() => {
-    if (!nextOnlineBooking || nextOnlineIsLongTerm) return
-    setNowMs(Date.now())
-    const timer = setInterval(() => {
-      setNowMs(Date.now())
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [nextOnlineBooking, nextOnlineIsLongTerm])
-
-  const nextOnlineRemaining =
-    nextOnlineBooking && !nextOnlineIsLongTerm
-      ? formatRemainingTime(nextOnlineBooking.applied_at, nextOnlineExpiryHours, nowMs)
-      : null
-
   // 定員で予約できなかったら、開いている詳細の残り枠も最新にする
   const handleCapacityError = async (experimentId: string) => {
     const latest = (await fetchExperiments())?.find((e) => String(e.id) === experimentId)
@@ -1064,19 +1022,27 @@ export function Dashboard() {
                       <span className="text-[11px] text-foreground/80 font-medium">
                         回答有効時間: {nextOnlineExpiryHours > 0 ? `${nextOnlineExpiryHours}時間以内` : '無制限'}
                       </span>
-                      {nextOnlineRemaining && (
-                        <span
-                          className={`flex items-center gap-1 text-[11px] font-mono font-bold ${
-                            nextOnlineRemaining.isExpired || nextOnlineRemaining.isUrgent
-                              ? 'text-rose-500'
-                              : nextOnlineExpiryHours > 0
-                              ? 'text-amber-500'
-                              : 'text-emerald-500'
-                          }`}
+                      {!nextOnlineIsLongTerm && (
+                        <RemainingTime
+                          appliedAt={nextOnlineBooking.applied_at}
+                          expiryHours={nextOnlineExpiryHours}
+                          onExpire={() => setExpiredAt(Date.now())}
                         >
-                          <Timer className="size-3.5" />
-                          <span>回答残り時間: {nextOnlineRemaining.text}</span>
-                        </span>
+                          {(remaining) => (
+                            <span
+                              className={`flex items-center gap-1 text-[11px] font-mono font-bold ${
+                                remaining.isExpired || remaining.isUrgent
+                                  ? 'text-rose-500'
+                                  : nextOnlineExpiryHours > 0
+                                  ? 'text-amber-500'
+                                  : 'text-emerald-500'
+                              }`}
+                            >
+                              <Timer className="size-3.5" />
+                              <span>回答残り時間: {remaining.text}</span>
+                            </span>
+                          )}
+                        </RemainingTime>
                       )}
                     </div>
                   )}
