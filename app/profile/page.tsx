@@ -68,7 +68,7 @@ import { INQUIRY_MESSAGE_MAX } from '@/lib/report'
 import { DeleteAccount } from '@/components/labomate/delete-account'
 import { AuthGuardDialog } from '@/components/labomate/auth-guard-dialog'
 import { KeioGuardDialog } from '@/components/labomate/keio-guard-dialog'
-import { verifyAcademicEmail } from '@/lib/academic-auth'
+import { isKeioEmail } from '@/lib/academic-auth'
 
 const PROFILE_STORAGE_KEY = 'labomate_user_profile'
 
@@ -223,13 +223,6 @@ export default function ProfilePage() {
           console.error(e)
         }
 
-        const emailCheck = verifyAcademicEmail(user.email)
-        if (emailCheck.isVerified) {
-          verified = true
-          verifiedAcademicEmail = user.email || null
-          verifiedInstitution = emailCheck.institutionName
-        }
-
         try {
           const { data, error } = await supabase
             .from('user_profiles')
@@ -265,7 +258,7 @@ export default function ProfilePage() {
                   })
                 )
               } catch (e) {}
-            } else if (data.is_academic_verified === false && !emailCheck.isVerified) {
+            } else {
               verified = false
               verifiedAcademicEmail = null
               verifiedInstitution = '未認証'
@@ -887,15 +880,17 @@ export default function ProfilePage() {
                           </Badge>
                         </div>
                         <p className="text-[11px] text-muted-foreground font-mono">
-                          認証メール: {academicEmail || profile.email}
+                          認証メール: {academicEmail}
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] text-emerald-500 border-emerald-500/40 hidden sm:inline-flex">
-                        学内限定実験へアクセス可能
-                      </Badge>
+                      {isKeioEmail(academicEmail) && (
+                        <Badge variant="outline" className="text-[10px] text-emerald-500 border-emerald-500/40 hidden sm:inline-flex">
+                          慶應限定の募集に参加可能
+                        </Badge>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
@@ -917,7 +912,7 @@ export default function ProfilePage() {
                         <span>大学所属の認証がまだ完了していません</span>
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        一般メールでログイン中です。学内・研究室限定の実験に参加するには慶應義塾（@keio.jp）での認証が必要です。
+                        ログインのメールとは別に、大学メールの認証が必要です。慶應限定の募集には、慶應のメール（@keio.jp など）の認証で参加できます。
                       </p>
                     </div>
                     <Button
@@ -926,7 +921,7 @@ export default function ProfilePage() {
                       className="h-8 text-xs font-bold gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shrink-0"
                     >
                       <ShieldCheck className="size-3.5" />
-                      <span>慶應所属を認証する</span>
+                      <span>大学メールを認証する</span>
                     </Button>
                   </div>
                 )

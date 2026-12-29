@@ -60,7 +60,7 @@ import { googleCalendarUrl } from '@/lib/calendar-export'
 import { buildCalendarEvents } from '@/components/labomate/participant-calendar'
 import { useAuth } from '@/lib/auth-context'
 import { loginHref } from '@/lib/login-return'
-import { verifyAcademicEmail } from '@/lib/academic-auth'
+import { isKeioEmail } from '@/lib/academic-auth'
 
 interface ExperimentDialogProps {
   experiment: Experiment | null
@@ -265,11 +265,6 @@ export function ExperimentDialog({
         let gender = '設定なし'
         let verified = false
 
-        const emailCheck = verifyAcademicEmail(user.email)
-        if (emailCheck?.isVerified) {
-          verified = true
-        }
-
         try {
           const cachedProfile = localStorage.getItem(PROFILE_STORAGE_KEY)
           if (cachedProfile) {
@@ -296,11 +291,8 @@ export function ExperimentDialog({
             if (data.vision) vision = data.vision
             if (data.gender) gender = data.gender
 
-            if (data.is_academic_verified) {
-              verified = true
-            } else if (data.is_academic_verified === false && !emailCheck?.isVerified) {
-              verified = false
-            }
+            // 慶應限定の参加資格：認証済みの大学メールが慶應の場合だけ
+            verified = Boolean(data.is_academic_verified) && isKeioEmail(data.academic_email)
           }
         } catch (dbErr) {
           console.error('Failed to load user_profiles:', dbErr)

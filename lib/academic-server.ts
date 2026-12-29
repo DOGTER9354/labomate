@@ -5,6 +5,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import nodemailer from 'nodemailer'
 import type { User } from '@supabase/supabase-js'
 import { getAdminClient } from '@/lib/supabase-admin'
+import { isKeioEmail } from '@/lib/academic-auth'
 
 export const CODE_TTL_MS = 15 * 60 * 1000
 export const RESEND_INTERVAL_SEC = 60
@@ -20,7 +21,7 @@ export function parseAcademicEmail(input: unknown): { email: string; institution
   const match = /^[a-z0-9._%+'-]+@((?:[a-z0-9-]+\.)+[a-z]{2,})$/.exec(email)
   if (!match) return null
   const domain = match[1]
-  if (domain === 'keio.jp' || domain === 'sfc.keio.ac.jp') return { email, institutionName: '慶應義塾大学' }
+  if (isKeioEmail(email)) return { email, institutionName: '慶應義塾大学' }
   if (domain.endsWith('.ac.jp')) return { email, institutionName: '大学・研究機関' }
   return null
 }
