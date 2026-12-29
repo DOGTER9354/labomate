@@ -33,6 +33,14 @@ export interface CalendarEvent {
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 
+const timeText = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+
+/** 終わった予定か。時刻が分からないものは、その日が終わるまで残す */
+function isPastEvent(ev: CalendarEvent, now: Date): boolean {
+  if (ev.hasTime) return (ev.end ?? ev.at) < now
+  return new Date(ev.at.getFullYear(), ev.at.getMonth(), ev.at.getDate() + 1) <= now
+}
+
 interface MonthCalendarProps {
   events: CalendarEvent[]
   onSelectEvent: (event: CalendarEvent) => void
@@ -44,7 +52,7 @@ interface MonthCalendarProps {
   legend: { inPerson: string; online: string }
 }
 
-/** 月表示カレンダー（折りたたみ式）。対面は青、オンラインは琥珀色で日付に印を付ける */
+/** カレンダー。閉じている間は今週、開くと1か月。予定のある日は対面＝青、オンライン＝琥珀色で塗る */
 export function MonthCalendar({ events, onSelectEvent, extraAction, heading, legend }: MonthCalendarProps) {
   const { language } = useLanguage()
   const isJa = language === 'ja'
@@ -95,6 +103,93 @@ export function MonthCalendar({ events, onSelectEvent, extraAction, heading, leg
     ? `${selected.getMonth() + 1}月${selected.getDate()}日（${weekdays[selected.getDay()]}）`
     : selected.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' })
 
+  const week = Array.from(
+    { length: 7 },
+    (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() + i)
+  )
+
+  const weekCount = week.reduce((sum, d) => sum + (eventsByDay.get(dayKey(d))?.length ?? 0), 0)
+
+  const nextEvent = events
+    .filter((ev) => !isPastEvent(ev, today))
+    .sort((a, b) => a.at.getTime() - b.at.getTime())[0]
+
+  const showDay = (d: Date) => {
+    setSelected(new Date(d.getFullYear(), d.getMonth(), d.getDate()))
+    setViewMonth(new Date(d.getFullYear(), d.getMonth(), 1))
+  }
+
+  // 開くときは次の予定の日を選ぶ（今日に予定があれば、次の予定は今日になる）
+  const toggleOpen = () => {
+    if (!open) showDay(nextEvent?.at ?? today)
+    setOpen(!open)
+  }
+
+  const weekdayHeader = weekdays.map((w, i) => (
+    <div
+      key={w}
+      className={`py-1 text-[10px] font-semibold ${
+        i === 0 ? 'text-red-500/80' : i === 6 ? 'text-blue-500/80' : 'text-muted-foreground'
+      }`}
+    >
+      {w}
+    </div>
+  ))
+
+  const renderDay = (d: Date, inMonth: boolean, onClick: () => void, isSelected: boolean) => {
+    const dayEvents = [...(eventsByDay.get(dayKey(d)) ?? [])].sort((a, b) => a.at.getTime() - b.at.getTime())
+    // マスの色と時刻は、これからの予定を優先する
+    const main = dayEvents.find((ev) => !isPastEvent(ev, today)) ?? dayEvents[0]
+    const isDone = dayEvents.length > 0 && dayEvents.every((ev) => isPastEvent(ev, today))
+    const other = main && dayEvents.find((ev) => ev.kind !== main.kind)
+    const isToday = dayKey(d) === dayKey(today)
+    const label = main && (main.hasTime ? timeText(main.at) : main.kind === 'online' ? (isJa ? '締切' : 'Due') : isJa ? '予定' : 'Plan')
+
+    return (
+      <button
+        key={dayKey(d)}
+        type="button"
+        onClick={onClick}
+        aria-label={`${d.getMonth() + 1}/${d.getDate()}${dayEvents.length ? ` (${dayEvents.length}) ${label}` : ''}`}
+        aria-pressed={isSelected}
+        className={`relative flex h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg text-xs transition-colors ${
+          main
+            ? main.kind === 'in-person'
+              ? 'bg-blue-500/20 text-foreground hover:bg-blue-500/30'
+              : 'bg-amber-500/25 text-foreground hover:bg-amber-500/35'
+            : inMonth
+            ? 'text-foreground hover:bg-muted'
+            : 'text-muted-foreground/40 hover:bg-muted/60'
+        } ${(isDone && !isToday) || (main && !inMonth) ? 'opacity-45' : ''} ${isSelected ? 'ring-2 ring-primary' : ''}`}
+      >
+        <span
+          className={`flex size-5 items-center justify-center rounded-full tabular-nums leading-none ${
+            isToday ? 'bg-primary text-primary-foreground font-bold' : main ? 'font-bold' : ''
+          }`}
+        >
+          {d.getDate()}
+        </span>
+        <span
+          className={`h-3 text-[10px] font-bold leading-3 tabular-nums ${
+            main?.kind === 'in-person' ? 'text-blue-700 dark:text-blue-300' : 'text-amber-700 dark:text-amber-300'
+          }`}
+        >
+          {label}
+        </span>
+        {other && (
+          <span
+            className={`absolute left-1 top-1 size-1.5 rounded-full ${other.kind === 'in-person' ? 'bg-blue-500' : 'bg-amber-500'}`}
+          />
+        )}
+        {dayEvents.length > 1 && (
+          <span className="absolute right-0.5 top-0.5 text-[9px] font-bold leading-none text-muted-foreground">
+            +{dayEvents.length - 1}
+          </span>
+        )}
+      </button>
+    )
+  }
+
   const moveMonth = (delta: number) =>
     setViewMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1))
 
@@ -138,7 +233,7 @@ export function MonthCalendar({ events, onSelectEvent, extraAction, heading, leg
     <section aria-label="Participation Calendar" className="rounded-2xl border bg-card/60 shadow-sm backdrop-blur">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4 text-left"
       >
@@ -150,11 +245,52 @@ export function MonthCalendar({ events, onSelectEvent, extraAction, heading, leg
             {heading}
           </span>
           <span className="text-[11px] text-muted-foreground truncate">
-            {isJa ? `${viewMonth.getMonth() + 1}月の予定 ${monthCount}件` : `${monthCount} this month`}
+            {open
+              ? isJa
+                ? `${viewMonth.getMonth() + 1}月の予定 ${monthCount}件`
+                : `${monthCount} this month`
+              : isJa
+              ? `今週の予定 ${weekCount}件`
+              : `${weekCount} this week`}
           </span>
         </span>
         <ChevronDown className={`size-4 text-muted-foreground shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
+
+      {!open && (
+        <div className="px-3.5 pb-3 sm:px-4 space-y-2">
+          <div className="grid grid-cols-7 gap-0.5 text-center">
+            {weekdayHeader}
+            {week.map((d) =>
+              renderDay(
+                d,
+                true,
+                () => {
+                  showDay(d)
+                  setOpen(true)
+                },
+                false
+              )
+            )}
+          </div>
+          {nextEvent && (
+            <button
+              type="button"
+              onClick={toggleOpen}
+              className="flex w-full items-center gap-1.5 rounded-lg bg-muted/50 px-2.5 py-1.5 text-left text-[11px] transition-colors hover:bg-muted"
+            >
+              <span
+                className={`size-2 shrink-0 rounded-full ${nextEvent.kind === 'in-person' ? 'bg-blue-500' : 'bg-amber-500'}`}
+              />
+              <span className="shrink-0 font-bold text-foreground">
+                {isJa ? '次の予定' : 'Next'} {nextEvent.at.getMonth() + 1}/{nextEvent.at.getDate()}(
+                {weekdays[nextEvent.at.getDay()]}){nextEvent.hasTime && ` ${timeText(nextEvent.at)}`}
+              </span>
+              <span className="truncate text-muted-foreground">{nextEvent.title}</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {open && (
         <div className="border-t px-3.5 pb-3.5 pt-3 sm:px-4 space-y-3 animate-in fade-in duration-200">
@@ -199,67 +335,27 @@ export function MonthCalendar({ events, onSelectEvent, extraAction, heading, leg
           </div>
 
           <div className="grid grid-cols-7 gap-0.5 text-center">
-            {weekdays.map((w, i) => (
-              <div
-                key={w}
-                className={`py-1 text-[10px] font-semibold ${
-                  i === 0 ? 'text-red-500/80' : i === 6 ? 'text-blue-500/80' : 'text-muted-foreground'
-                }`}
-              >
-                {w}
-              </div>
-            ))}
-
-            {cells.map((d) => {
-              const key = dayKey(d)
-              const dayEvents = eventsByDay.get(key) ?? []
-              const inMonth = d.getMonth() === viewMonth.getMonth()
-              const isToday = key === dayKey(today)
-              const isSelected = key === dayKey(selected)
-              const hasInPerson = dayEvents.some((e) => e.kind === 'in-person')
-              const hasOnline = dayEvents.some((e) => e.kind === 'online')
-
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    setSelected(new Date(d.getFullYear(), d.getMonth(), d.getDate()))
-                    if (!inMonth) setViewMonth(new Date(d.getFullYear(), d.getMonth(), 1))
-                  }}
-                  aria-label={`${d.getMonth() + 1}/${d.getDate()}${dayEvents.length ? ` (${dayEvents.length})` : ''}`}
-                  aria-pressed={isSelected}
-                  className={`flex h-10 flex-col items-center justify-center gap-0.5 rounded-lg text-xs transition-colors ${
-                    isSelected
-                      ? 'bg-primary text-primary-foreground font-bold'
-                      : isToday
-                      ? 'ring-1 ring-primary/60 font-bold text-foreground hover:bg-muted'
-                      : inMonth
-                      ? 'text-foreground hover:bg-muted'
-                      : 'text-muted-foreground/40 hover:bg-muted/60'
-                  }`}
-                >
-                  <span className="tabular-nums leading-none">{d.getDate()}</span>
-                  <span className="flex h-1.5 items-center gap-0.5">
-                    {hasInPerson && (
-                      <span className={`size-1.5 rounded-full ${isSelected ? 'bg-primary-foreground' : 'bg-blue-500'}`} />
-                    )}
-                    {hasOnline && (
-                      <span className={`size-1.5 rounded-full ${isSelected ? 'bg-primary-foreground/70' : 'bg-amber-500'}`} />
-                    )}
-                  </span>
-                </button>
+            {weekdayHeader}
+            {cells.map((d) =>
+              renderDay(
+                d,
+                d.getMonth() === viewMonth.getMonth(),
+                () => {
+                  setSelected(new Date(d.getFullYear(), d.getMonth(), d.getDate()))
+                  if (d.getMonth() !== viewMonth.getMonth()) setViewMonth(new Date(d.getFullYear(), d.getMonth(), 1))
+                },
+                dayKey(d) === dayKey(selected)
               )
-            })}
+            )}
           </div>
 
           <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
             <span className="flex items-center gap-1">
-              <span className="size-1.5 rounded-full bg-blue-500" />
+              <span className="size-2.5 rounded-sm bg-blue-500/40" />
               {legend.inPerson}
             </span>
             <span className="flex items-center gap-1">
-              <span className="size-1.5 rounded-full bg-amber-500" />
+              <span className="size-2.5 rounded-sm bg-amber-500/50" />
               {legend.online}
             </span>
           </div>
@@ -288,7 +384,9 @@ export function MonthCalendar({ events, onSelectEvent, extraAction, heading, leg
               selectedEvents.map((ev) => (
                 <div
                   key={ev.id}
-                  className="overflow-hidden rounded-xl border bg-background/70 transition-colors hover:border-primary/40"
+                  className={`overflow-hidden rounded-xl border bg-background/70 transition-colors hover:border-primary/40 ${
+                    isPastEvent(ev, today) ? 'opacity-60' : ''
+                  }`}
                 >
                   <button
                     type="button"
