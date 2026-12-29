@@ -337,10 +337,22 @@ export function RosterDialog({
     }
   }
 
+  // 時刻は編集で変わるので、枠IDで対応させる（IDのない古い予約だけ時刻で比べる）
+  const slotKey = (slot: any, idx: number) => String(slot.id || idx + 1)
+  const isInSlot = (app: any, slot: any, idx: number) =>
+    app.slot_id
+      ? String(app.slot_id) === slotKey(slot, idx)
+      : app.slot_time?.trim() === slot.time?.trim()
+
   const filteredApplicants =
     selectedSlotFilter === 'all'
       ? applicants
-      : applicants.filter((app) => app.slot_time?.trim() === selectedSlotFilter.trim())
+      : applicants.filter((app) =>
+          parsedSlots.some(
+            (slot: any, idx: number) =>
+              slotKey(slot, idx) === selectedSlotFilter && isInSlot(app, slot, idx)
+          )
+        )
 
   const handleDownloadCSV = () => {
     if (applicants.length === 0) return
@@ -436,14 +448,14 @@ export function RosterDialog({
               全枠 ({applicants.length})
             </button>
             {parsedSlots.map((slot: any, idx: number) => {
-              const count = applicants.filter((a) => a.slot_time?.trim() === slot.time?.trim()).length
+              const count = applicants.filter((a) => isInSlot(a, slot, idx)).length
               return (
                 <button
                   key={slot.id || idx}
                   type="button"
-                  onClick={() => setSelectedSlotFilter(slot.time)}
+                  onClick={() => setSelectedSlotFilter(slotKey(slot, idx))}
                   className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
-                    selectedSlotFilter === slot.time
+                    selectedSlotFilter === slotKey(slot, idx)
                       ? 'bg-primary text-primary-foreground font-bold shadow-xs'
                       : 'text-muted-foreground hover:bg-muted'
                   }`}

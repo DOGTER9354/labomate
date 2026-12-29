@@ -52,6 +52,17 @@ import {
   type ExperimentCategory,
 } from '@/lib/experiments'
 import { removeUnusedImages } from '@/lib/experiment-images'
+import {
+  bookingsOfSlot,
+  fetchSlotBookings,
+  findTimeChanges,
+  isLockedSlot,
+  parseSlots,
+  syncBookingTimes,
+  validateSlotEdit,
+  type SlotBooking,
+  type TimeChange,
+} from '@/lib/slot-booking-sync'
 import { ExperimentImagePicker } from '@/components/labomate/experiment-image-picker'
 import {
   BLANK_DRAFT,
@@ -184,6 +195,28 @@ export function CreateExperimentDialog({
   const [newSlotStartTime, setNewSlotStartTime] = useState<string>('13:00')
   const [newSlotCapacity, setNewSlotCapacity] = useState<number>(3)
   const [allowDuplicateSlot, setAllowDuplicateSlot] = useState<boolean>(false)
+
+  // 編集中の募集の予約（枠の削除や時刻の変更を制限するため）
+  const [slotBookings, setSlotBookings] = useState<SlotBooking[]>([])
+  const [timeChanges, setTimeChanges] = useState<TimeChange[] | null>(null)
+  const originalSlots = useMemo(() => parseSlots(initialData?.slots), [initialData])
+  const hasSlotBookings = originalSlots.some((s) => bookingsOfSlot(slotBookings, s.id).length > 0)
+
+  useEffect(() => {
+    setSlotBookings([])
+    setTimeChanges(null)
+    if (!open || !initialData?.id) return
+    let cancelled = false
+    fetchSlotBookings(String(initialData.id))
+      .then((data) => {
+        if (!cancelled) setSlotBookings(data)
+      })
+      // 保存の直前にも読み直すので、ここでは画面の制限がかからないだけ
+      .catch((e) => console.error('Load slot bookings error:', e))
+    return () => {
+      cancelled = true
+    }
+  }, [open, initialData])
 
   const [totalSpots, setTotalSpots] = useState<number>(0)
   const [isTotalManuallyEdited, setIsTotalManuallyEdited] = useState(false)
@@ -706,7 +739,7 @@ export function CreateExperimentDialog({
 
   const isAmountDisabled = rewardType === 'その他' || rewardType === '謝礼なし'
 
-  const handlePreSubmit = (e: React.FormEvent) => {
+  const handlePreSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
 
@@ -789,6 +822,37 @@ export function CreateExperimentDialog({
       return
     }
 
+    if (isEditing && originalSlots.length > 0) {
+      setLoading(true)
+      let bookings: SlotBooking[]
+      try {
+        bookings = await fetchSlotBookings(String(initialData.id))
+      } catch (err) {
+        console.error('Load slot bookings error:', err)
+        setErrorMsg('予約の状況を確認できませんでした。もう一度お試しください。')
+        return
+      } finally {
+        setLoading(false)
+      }
+      setSlotBookings(bookings)
+
+      const nextSlots = mode === 'in-person' ? slots : []
+      const slotError = validateSlotEdit(nextSlots, originalSlots, bookings)
+      if (slotError) {
+        setErrorMsg(slotError)
+        return
+      }
+      const changes = findTimeChanges(nextSlots, originalSlots, bookings)
+      if (changes.length > 0) {
+        setTimeChanges(changes)
+        return
+      }
+    }
+
+    confirmAndSubmit()
+  }
+
+  const confirmAndSubmit = () => {
     if (!isPrivate && !filterPriorKnowledge) {
       setConfirmWarningOpen(true)
       return
@@ -813,14 +877,10 @@ export function CreateExperimentDialog({
           ? 0
           : parseInt(rewardAmount) || 0
 
-      const originalSlots: any[] = Array.isArray(initialData?.slots)
-        ? initialData.slots
-        : []
-
       const formattedSlots =
         mode === 'in-person'
           ? slots.map((s) => {
-              const prev = originalSlots.find((os) => String(os.id) === String(s.id))
+              const prev: any = originalSlots.find((os) => os.id === String(s.id))
               return {
                 id: String(s.id),
                 time: s.time,
@@ -1014,6 +1074,18 @@ export function CreateExperimentDialog({
 
       cleanupImages(imagePaths)
 
+      if (isEditing && mode === 'in-person') {
+        try {
+          await syncBookingTimes(String(initialData.id), slots, originalSlots)
+        } catch (syncError) {
+          console.error('Sync booking times error:', syncError)
+          onSuccess?.()
+          throw new Error(
+            '募集は保存しましたが、予約の時刻を更新できませんでした。この画面を閉じずに、もう一度保存してください。'
+          )
+        }
+      }
+
       if (onSuccess) {
         onSuccess()
       }
@@ -1190,7 +1262,8 @@ export function CreateExperimentDialog({
                     <button
                       type="button"
                       onClick={() => handleModeChange('online')}
-                      className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-2.5 transition-all ${
+                      disabled={hasSlotBookings}
+                      className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
                         mode === 'online'
                           ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary/30'
                           : 'bg-card text-muted-foreground hover:bg-muted/40'
@@ -1200,6 +1273,11 @@ export function CreateExperimentDialog({
                       <span>オンライン</span>
                     </button>
                   </div>
+                  {hasSlotBookings && (
+                    <p className="text-[11px] text-muted-foreground">
+                      予約がある枠があるため、オンラインには切り替えられません。
+                    </p>
+                  )}
                 </div>
 
                 {/* ② 期間タイプ選択（単発実験 / 継続実験） */}
@@ -2201,10 +2279,18 @@ export function CreateExperimentDialog({
                           <p className="text-[11px]">上の「新しい日時枠を追加」から実験の日時と定員を設定してください。</p>
                         </div>
                       ) : (
-                        slots.map((s) => (
-                          <div key={s.id} className="flex items-center gap-2">
+                        slots.map((s) => {
+                          const booked = bookingsOfSlot(slotBookings, s.id).length
+                          const locked = isLockedSlot(
+                            originalSlots.find((o) => o.id === s.id),
+                            slotBookings
+                          )
+                          return (
+                          <div key={s.id} className="space-y-1">
+                          <div className="flex items-center gap-2">
                             <Input
                               value={s.time}
+                              disabled={locked}
                               onChange={(e) => handleSlotChange(s.id, 'time', e.target.value)}
                               placeholder="日時（例: 10/20 (火) 13:00-13:30）"
                               className="text-xs flex-1 font-mono h-9"
@@ -2227,12 +2313,21 @@ export function CreateExperimentDialog({
                               variant="ghost"
                               size="sm"
                               onClick={() => handleRemoveSlot(s.id)}
+                              disabled={booked > 0}
                               className="h-9 w-9 p-0 text-muted-foreground hover:text-destructive shrink-0"
                             >
                               <Trash2 className="size-4" />
                             </Button>
                           </div>
-                        ))
+                          {booked > 0 && (
+                            <p className="text-[11px] text-muted-foreground">
+                              予約 {booked}名のため削除できません
+                              {locked && '（終了済みのため時刻も変更できません）'}
+                            </p>
+                          )}
+                          </div>
+                          )
+                        })
                       )}
                     </div>
                   </div>
@@ -2314,6 +2409,42 @@ export function CreateExperimentDialog({
       </Dialog>
 
       {/* 推奨事前知識フィルターOFF時の確認ダイアログ */}
+      <Dialog open={timeChanges !== null} onOpenChange={(o) => !o && setTimeChanges(null)}>
+        <DialogContent className="max-w-md p-6 space-y-4">
+          <DialogHeader className="space-y-2">
+            <DialogTitle className="text-base font-bold">予約の時刻も変更します</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              参加者には自動で通知されません。変更後に必ず本人へ連絡してください（連絡先は参加者管理で確認できます）。参加者がGoogleカレンダーなどに追加済みの予定は変わりません。
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-2 text-xs max-h-[40dvh] overflow-y-auto">
+            {timeChanges?.map((c) => (
+              <li key={`${c.from}→${c.to}`} className="rounded-lg border p-2.5 space-y-0.5">
+                <p className="text-muted-foreground line-through">{c.from}</p>
+                <p className="font-bold text-foreground">
+                  → {c.to}（{c.ids.length}名）
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setTimeChanges(null)}>
+              戻る
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setTimeChanges(null)
+                confirmAndSubmit()
+              }}
+            >
+              変更して保存
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={confirmWarningOpen} onOpenChange={setConfirmWarningOpen}>
         <DialogContent className="max-w-md p-6 space-y-4">
           <DialogHeader className="space-y-2">
