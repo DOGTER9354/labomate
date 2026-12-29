@@ -329,6 +329,15 @@ export function SegmentedDatePicker({ value, onChange }: SegmentedDatePickerProp
                     </button>
                   </div>
                   <div className="grid grid-cols-7 gap-1 pt-1 text-center font-mono">
+                    {WEEKDAY_NAMES.map((w) => (
+                      <span key={w} className="text-[10px] font-bold text-muted-foreground py-1">
+                        {w}
+                      </span>
+                    ))}
+                    {/* 1日の曜日の列まで空ける */}
+                    {Array.from({ length: new Date(year, month - 1, 1).getDay() }, (_, i) => (
+                      <span key={`blank-${i}`} />
+                    ))}
                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
                       const isPast =
                         year === currentYear &&

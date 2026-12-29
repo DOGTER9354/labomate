@@ -54,6 +54,7 @@ import { UnverifiedOwnerBadge } from '@/components/labomate/experiment-badges'
 import { ReportExperiment } from '@/components/labomate/report-experiment'
 import { ProfileAvatar } from '@/components/labomate/public-profile-view'
 import { supabase } from '@/lib/supabase'
+import { isSlotStarted } from '@/lib/slot-time'
 import { normalizeCompletionCode } from '@/lib/completion-code'
 import { googleCalendarUrl } from '@/lib/calendar-export'
 import { buildCalendarEvents } from '@/components/labomate/participant-calendar'
@@ -114,44 +115,6 @@ function formatAppliedDateTime(dateStr: string): string {
   } catch {
     return dateStr
   }
-}
-
-function isSlotExpired(timeStr: string): boolean {
-  if (!timeStr) return false
-  try {
-    const now = new Date()
-    const currentYear = now.getFullYear()
-
-    const matchSlash = timeStr.match(/(\d{1,2})\/(\d{1,2}).*?(\d{1,2}):(\d{2})/)
-    if (matchSlash) {
-      const month = parseInt(matchSlash[1], 10) - 1
-      const day = parseInt(matchSlash[2], 10)
-      const hours = parseInt(matchSlash[3], 10)
-      const minutes = parseInt(matchSlash[4], 10)
-
-      let slotDate = new Date(currentYear, month, day, hours, minutes)
-      if (now.getMonth() === 11 && month === 0) {
-        slotDate.setFullYear(currentYear + 1)
-      } else if (now.getMonth() === 0 && month === 11) {
-        slotDate.setFullYear(currentYear - 1)
-      }
-      return now.getTime() > slotDate.getTime()
-    }
-
-    const matchIso = timeStr.match(/(\d{4})-(\d{1,2})-(\d{1,2}).*?(\d{1,2}):(\d{2})/)
-    if (matchIso) {
-      const year = parseInt(matchIso[1], 10)
-      const month = parseInt(matchIso[2], 10) - 1
-      const day = parseInt(matchIso[3], 10)
-      const hours = parseInt(matchIso[4], 10)
-      const minutes = parseInt(matchIso[5], 10)
-      const slotDate = new Date(year, month, day, hours, minutes)
-      return now.getTime() > slotDate.getTime()
-    }
-  } catch (e) {
-    console.error('Error parsing slot date:', e)
-  }
-  return false
 }
 
 // テキスト内のURLを自動リンク化して表示するヘルパー
@@ -584,6 +547,8 @@ export function ExperimentDialog({
   )
 
   const hasInPersonBooking = userBookedSlots.length > 0 && !isOnline
+  // 枠の文字列には年がないので、募集の作成日時から推定する
+  const slotAnchor: string = (experiment as any).created_at || new Date().toISOString()
 
   const isConfirmedParticipant =
     allUserAppsForThisExp.length > 0 ||
@@ -661,7 +626,7 @@ export function ExperimentDialog({
 
     if (!isOnline && selectedSlotId) {
       const selectedSlot = experiment.slots?.find((s) => String(s.id) === String(selectedSlotId))
-      if (selectedSlot && isSlotExpired(selectedSlot.time)) {
+      if (selectedSlot && isSlotStarted(selectedSlot.time, slotAnchor)) {
         setErrorMessage('選択された時間枠は既に受付を終了しています。別の日時を選択してください。')
         return
       }
@@ -1728,7 +1693,7 @@ export function ExperimentDialog({
                       const capacity = Number(slot.capacity ?? slot.maxParticipants ?? 1)
                       const isFull = booked >= capacity
                       const remainingInSlot = Math.max(0, capacity - booked)
-                      const isPast = isSlotExpired(slot.time)
+                      const isPast = isSlotStarted(slot.time, slotAnchor)
 
                       const isAlreadyBookedByMe = userBookedSlots.some((b) => {
                         if (b.id && slot.id) {

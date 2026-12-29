@@ -79,6 +79,7 @@ import {
   normalizeCompletionCode,
 } from '@/lib/completion-code'
 import { useAuth } from '@/lib/auth-context'
+import { buildSlotTime, isSlotStarted, splitSlotTime } from '@/lib/slot-time'
 import { AnalogTimePicker } from '@/components/labomate/analog-time-picker'
 import { SegmentedDatePicker } from '@/components/labomate/segmented-date-picker'
 
@@ -109,7 +110,9 @@ const EXPIRY_OPTIONS = [
 ]
 
 const COMMON_DURATIONS = ['5', '10', '15', '20', '30', '45', '60', '90']
-const WEEKDAY_NAMES = ['日', '月', '火', '水', '木', '金', '土']
+
+const toDateString = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 export function CreateExperimentDialog({
   open,
@@ -198,18 +201,24 @@ export function CreateExperimentDialog({
 
   // 編集中の募集の予約（枠の削除や時刻の変更を制限するため）
   const [slotBookings, setSlotBookings] = useState<SlotBooking[]>([])
+  const [bookingsLoaded, setBookingsLoaded] = useState(false)
   const [timeChanges, setTimeChanges] = useState<TimeChange[] | null>(null)
   const originalSlots = useMemo(() => parseSlots(initialData?.slots), [initialData])
+  // 枠の文字列には年がないので、募集の作成日時（新規は今）から推定する
+  const slotAnchor: string = initialData?.created_at || new Date().toISOString()
   const hasSlotBookings = originalSlots.some((s) => bookingsOfSlot(slotBookings, s.id).length > 0)
 
   useEffect(() => {
     setSlotBookings([])
+    setBookingsLoaded(false)
     setTimeChanges(null)
     if (!open || !initialData?.id) return
     let cancelled = false
     fetchSlotBookings(String(initialData.id))
       .then((data) => {
-        if (!cancelled) setSlotBookings(data)
+        if (cancelled) return
+        setSlotBookings(data)
+        setBookingsLoaded(true)
       })
       // 保存の直前にも読み直すので、ここでは画面の制限がかからないだけ
       .catch((e) => console.error('Load slot bookings error:', e))
@@ -254,14 +263,9 @@ export function CreateExperimentDialog({
   }, [newSlotStartTime, durationMins])
 
   const generatedSlotTimeString = useMemo(() => {
-    if (!newSlotDate || !newSlotStartTime || !calculatedEndTime) return ''
-    const d = new Date(newSlotDate + 'T00:00:00')
-    if (isNaN(d.getTime())) return ''
-    const month = d.getMonth() + 1
-    const day = d.getDate()
-    const weekday = WEEKDAY_NAMES[d.getDay()]
-    return `${month}/${day} (${weekday}) ${newSlotStartTime}-${calculatedEndTime}`
-  }, [newSlotDate, newSlotStartTime, calculatedEndTime])
+    if (!newSlotDate || !newSlotStartTime) return ''
+    return buildSlotTime(newSlotDate, newSlotStartTime, parseInt(durationMins, 10) || 30)
+  }, [newSlotDate, newSlotStartTime, durationMins])
 
   const isDuplicateDetected = useMemo(() => {
     if (!generatedSlotTimeString) return false
@@ -344,12 +348,12 @@ export function CreateExperimentDialog({
     const month = String(today.getMonth() + 1).padStart(2, '0')
     const day = String(today.getDate()).padStart(2, '0')
     const todayStr = `${year}-${month}-${day}`
-    setNewSlotDate(todayStr)
     setOnlineClosingDate(todayStr)
 
-    const curH = String(today.getHours()).padStart(2, '0')
-    const curM = String(today.getMinutes()).padStart(2, '0')
-    setNewSlotStartTime(`${curH}:${curM}`)
+    // 今の時刻を候補にすると公開した直後に終了するので、枠の候補は翌日の13:00
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+    setNewSlotDate(toDateString(tomorrow))
+    setNewSlotStartTime('13:00')
 
     setNewSlotCapacity(3)
     setAllowDuplicateSlot(false)
@@ -690,6 +694,16 @@ export function CreateExperimentDialog({
       return
     }
 
+    if (splitSlotTime(generatedSlotTimeString, slotAnchor)?.date !== newSlotDate) {
+      setErrorMsg('先の日付すぎるため設定できません。年と月を確認してください。')
+      return
+    }
+
+    if (isSlotStarted(generatedSlotTimeString, slotAnchor)) {
+      setErrorMsg('過ぎた日時の枠は追加できません。')
+      return
+    }
+
     setErrorMsg(null)
     setSlots((prev) => [
       ...prev,
@@ -703,7 +717,47 @@ export function CreateExperimentDialog({
 
     if (calculatedEndTime) {
       setNewSlotStartTime(calculatedEndTime)
+      // 0時をまたいだら、次の枠の日付も進める
+      if (calculatedEndTime <= newSlotStartTime) {
+        const next = new Date(`${newSlotDate}T00:00:00`)
+        next.setDate(next.getDate() + 1)
+        setNewSlotDate(toDateString(next))
+      }
     }
+  }
+
+  // 登録済みの枠の日付・開始時刻を直す（長さはそのまま、曜日と終了時刻は自動）
+  const handleSlotDateTime = (id: string, patch: { date?: string; start?: string }) => {
+    setSlots((prev) =>
+      prev.map((s) => {
+        const current = s.id === id ? splitSlotTime(s.time, slotAnchor) : null
+        if (!current) return s
+        const time = buildSlotTime(
+          patch.date ?? current.date,
+          patch.start ?? current.start,
+          current.minutes
+        )
+        // 年は保存されないので、読み戻して別の年になる日付は反映しない
+        const date = patch.date ?? current.date
+        return splitSlotTime(time, slotAnchor)?.date === date ? { ...s, time } : s
+      })
+    )
+  }
+
+  // 所要時間を変えたら、予約がなくこれからの枠の終了時刻も合わせる
+  const handleDurationChange = (value: string) => {
+    setDurationMins(value)
+    const minutes = parseInt(value, 10)
+    if (!(minutes > 0)) return
+    setSlots((prev) =>
+      prev.map((s) => {
+        if (!bookingsLoaded && originalSlots.some((o) => o.id === s.id)) return s
+        if (bookingsOfSlot(slotBookings, s.id).length > 0) return s
+        if (isSlotStarted(s.time, slotAnchor)) return s
+        const current = splitSlotTime(s.time, slotAnchor)
+        return current ? { ...s, time: buildSlotTime(current.date, current.start, minutes) } : s
+      })
+    )
   }
 
   const handleRemoveSlot = (id: string) => {
@@ -815,6 +869,18 @@ export function CreateExperimentDialog({
     if (mode === 'in-person' && slots.length === 0) {
       setErrorMsg('対面実験の募集スロット枠（初回オリエンテーション・実験日時など）を少なくとも1つ追加してください。')
       return
+    }
+
+    if (mode === 'in-person') {
+      const started = slots.find(
+        (s) =>
+          originalSlots.find((o) => o.id === s.id)?.time !== s.time &&
+          isSlotStarted(s.time, slotAnchor)
+      )
+      if (started) {
+        setErrorMsg(`過ぎた日時の枠があります。直すか削除してください：${started.time}`)
+        return
+      }
     }
 
     if (totalSpots <= 0) {
@@ -1658,7 +1724,7 @@ export function CreateExperimentDialog({
                           required
                           min="1"
                           value={durationMins}
-                          onChange={(e) => setDurationMins(e.target.value)}
+                          onChange={(e) => handleDurationChange(e.target.value)}
                           className="text-xs h-10 font-bold"
                         />
                         <div className="flex items-center gap-1 flex-wrap pt-0.5">
@@ -1666,7 +1732,7 @@ export function CreateExperimentDialog({
                             <button
                               key={dur}
                               type="button"
-                              onClick={() => setDurationMins(dur)}
+                              onClick={() => handleDurationChange(dur)}
                               className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-all ${
                                 durationMins === dur
                                   ? 'bg-primary text-primary-foreground border-primary shadow-xs'
@@ -1763,7 +1829,7 @@ export function CreateExperimentDialog({
                           required
                           min="5"
                           value={durationMins}
-                          onChange={(e) => setDurationMins(e.target.value)}
+                          onChange={(e) => handleDurationChange(e.target.value)}
                           className="text-xs h-10 font-bold"
                         />
                         <div className="flex items-center gap-1 flex-wrap pt-0.5">
@@ -1771,7 +1837,7 @@ export function CreateExperimentDialog({
                             <button
                               key={dur}
                               type="button"
-                              onClick={() => setDurationMins(dur)}
+                              onClick={() => handleDurationChange(dur)}
                               className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-all ${
                                 durationMins === dur
                                   ? 'bg-primary text-primary-foreground border-primary shadow-xs'
@@ -2285,16 +2351,36 @@ export function CreateExperimentDialog({
                             originalSlots.find((o) => o.id === s.id),
                             slotBookings
                           )
+                          const fields = locked ? null : splitSlotTime(s.time, slotAnchor)
                           return (
-                          <div key={s.id} className="space-y-1">
+                          <div key={s.id} className="space-y-1.5 rounded-xl border p-2.5">
+                          {fields && (
+                            <div className="grid grid-cols-1 sm:grid-cols-[3fr_2fr] gap-2">
+                              <SegmentedDatePicker
+                                value={fields.date}
+                                onChange={(date) => handleSlotDateTime(s.id, { date })}
+                              />
+                              <AnalogTimePicker
+                                value={fields.start}
+                                onChange={(start) => handleSlotDateTime(s.id, { start })}
+                              />
+                            </div>
+                          )}
                           <div className="flex items-center gap-2">
-                            <Input
-                              value={s.time}
-                              disabled={locked}
-                              onChange={(e) => handleSlotChange(s.id, 'time', e.target.value)}
-                              placeholder="日時（例: 10/20 (火) 13:00-13:30）"
-                              className="text-xs flex-1 font-mono h-9"
-                            />
+                            {fields ? (
+                              <span className="flex-1 font-mono text-xs font-bold text-foreground">
+                                {s.time}
+                              </span>
+                            ) : (
+                              // 読み取れない形式の古い枠と、時刻を固定した枠
+                              <Input
+                                value={s.time}
+                                disabled={locked}
+                                onChange={(e) => handleSlotChange(s.id, 'time', e.target.value)}
+                                placeholder="日時（例: 10/20 (火) 13:00-13:30）"
+                                className="text-xs flex-1 font-mono h-9"
+                              />
+                            )}
                             <div className="flex items-center gap-1.5 shrink-0">
                               <Input
                                 type="number"
@@ -2319,6 +2405,11 @@ export function CreateExperimentDialog({
                               <Trash2 className="size-4" />
                             </Button>
                           </div>
+                          {!locked && isSlotStarted(s.time, slotAnchor) && (
+                            <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                              開始時刻を過ぎているため、参加者は予約できません
+                            </p>
+                          )}
                           {booked > 0 && (
                             <p className="text-[11px] text-muted-foreground">
                               予約 {booked}名のため削除できません
