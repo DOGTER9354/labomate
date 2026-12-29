@@ -23,9 +23,9 @@ export const metadata: Metadata = {
     title: 'CoLabo',
   },
   icons: {
-    icon: '/colabo-icon.png',
-    shortcut: '/colabo-icon.png',
-    apple: '/colabo-icon.png',
+    icon: '/colabo-icon-192.png',
+    shortcut: '/colabo-icon-192.png',
+    apple: '/colabo-icon-180.png',
   },
   openGraph: {
     title: 'CoLabo (コラボ) | SFC学内研究・プロジェクト共創プラットフォーム',
@@ -34,9 +34,9 @@ export const metadata: Metadata = {
     siteName: 'CoLabo',
     images: [
       {
-        url: '/colabo-icon.png',
-        width: 1024,
-        height: 1024,
+        url: '/colabo-icon-512.png',
+        width: 512,
+        height: 512,
         alt: 'CoLabo Logo',
       },
     ],
@@ -47,7 +47,7 @@ export const metadata: Metadata = {
     card: 'summary',
     title: 'CoLabo (コラボ)',
     description: 'SFC学内研究・プロジェクト共創プラットフォーム',
-    images: ['/colabo-icon.png'],
+    images: ['/colabo-icon-512.png'],
   },
 }
 

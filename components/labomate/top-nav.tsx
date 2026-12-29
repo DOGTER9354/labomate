@@ -84,7 +84,7 @@ export function TopNav({
         <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink group">
           <div className="relative size-8 sm:size-9 shrink-0 rounded-xl overflow-hidden border border-border/60 bg-muted/30 shadow-xs transition-transform group-hover:scale-105">
             <Image
-              src="/colabo-icon.png"
+              src="/colabo-icon-108.png"
               alt="CoLabo Logo"
               width={36}
               height={36}
