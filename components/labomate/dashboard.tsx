@@ -58,6 +58,7 @@ import {
 } from '@/lib/experiments'
 import { supabase } from '@/lib/supabase'
 import { isUpcomingBooking, parseSlotTime } from '@/lib/slot-time'
+import { experimentHref, takeReturnExp } from '@/lib/login-return'
 import { useAuth } from '@/lib/auth-context'
 
 type StudyModeTab = 'all' | 'in-person' | 'online'
@@ -286,6 +287,8 @@ export function Dashboard() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const initialDeepLinkHandled = useRef(false)
+  const sharedLoadFailed = useRef(false)
+  const [linkError, setLinkError] = useState<'missing' | 'failed' | null>(null)
 
   // 初回案内：未ログイン→ウェルカムダイアログ、ログイン済み→操作ツアー（どちらも一度きり）
   const [welcomeOpen, setWelcomeOpen] = useState(false)
@@ -448,11 +451,14 @@ export function Dashboard() {
 
       // 限定公開の募集は一覧に含まれないので、共有リンクで開いた1件だけ ID を指定して取得する
       const sharedId = new URLSearchParams(window.location.search).get('exp')
+      sharedLoadFailed.current = false
       if (sharedId && !rows.some((r) => String(r.id) === sharedId)) {
-        const [{ data: shared }, { data: sharedCounts }] = await Promise.all([
+        const [{ data: shared, error: sharedError }, { data: sharedCounts, error: sharedCountError }] = await Promise.all([
           supabase.rpc('get_shared_experiment', { p_id: sharedId }),
           supabase.rpc('get_experiment_booking_counts', { p_id: sharedId }),
         ])
+        // 22P02 は ID の形式の誤りなので、通信の失敗ではなく「リンクが違う」扱いにする
+        sharedLoadFailed.current = [sharedError, sharedCountError].some((e) => e && e.code !== '22P02')
         if (shared?.length && sharedCounts) {
           rows.push(...shared)
           bookingCounts = [
@@ -489,20 +495,47 @@ export function Dashboard() {
   }, [authLoading, experiments, fetchUserBookings])
 
   useEffect(() => {
-    if (initialDeepLinkHandled.current || experiments.length === 0) return
-    if (typeof window === 'undefined') return
+    // 一覧の読み込み失敗は一覧側で案内するので、ここでは読み込めた後だけ判定する
+    if (initialDeepLinkHandled.current || authLoading || !hasLoaded || loadError) return
 
-    const params = new URLSearchParams(window.location.search)
-    const expParam = params.get('exp')
-    if (expParam) {
-      const target = experiments.find((e) => String(e.id) === String(expParam))
-      if (target) {
-        initialDeepLinkHandled.current = true
-        setSelected(target)
-        setDialogOpen(true)
-      }
+    const expParam = new URLSearchParams(window.location.search).get('exp')
+    if (!expParam) {
+      initialDeepLinkHandled.current = true
+      return
     }
-  }, [experiments])
+    const target = experiments.find((e) => String(e.id) === String(expParam))
+    if (target) {
+      initialDeepLinkHandled.current = true
+      setLinkError(null)
+      setSelected(target)
+      setDialogOpen(true)
+    } else {
+      setLinkError(sharedLoadFailed.current ? 'failed' : 'missing')
+    }
+  }, [experiments, authLoading, hasLoaded, loadError])
+
+  // ログインする前に見ていた募集へ戻る
+  useEffect(() => {
+    if (!user) return
+    const returnExp = takeReturnExp()
+    if (returnExp && new URLSearchParams(window.location.search).get('exp') !== returnExp) {
+      window.location.replace(experimentHref(returnExp))
+    }
+  }, [user])
+
+  const removeExpParam = () => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('exp')) {
+      url.searchParams.delete('exp')
+      window.history.replaceState({}, '', url.pathname + url.search)
+    }
+  }
+
+  const dismissLinkError = () => {
+    initialDeepLinkHandled.current = true
+    setLinkError(null)
+    removeExpParam()
+  }
 
   useEffect(() => {
     if (authLoading || onboardingChecked.current) return
@@ -635,6 +668,8 @@ export function Dashboard() {
   }, [user])
 
   const openExperiment = (exp: Experiment) => {
+    initialDeepLinkHandled.current = true
+    setLinkError(null)
     setSelected(exp)
     setDialogOpen(true)
     // 詳細を開いている間は URL を ?exp=<id> にして、そのまま共有・再読込できるようにする
@@ -647,13 +682,7 @@ export function Dashboard() {
 
   const handleDialogOpenChange = (open: boolean) => {
     setDialogOpen(open)
-    if (!open && typeof window !== 'undefined') {
-      const url = new URL(window.location.href)
-      if (url.searchParams.has('exp')) {
-        url.searchParams.delete('exp')
-        window.history.replaceState({}, '', url.pathname + url.search)
-      }
-    }
+    if (!open) removeExpParam()
   }
 
   const isApplicationOnline = useCallback(
@@ -821,6 +850,26 @@ export function Dashboard() {
       />
 
       <main className="mx-auto max-w-7xl px-3.5 py-5 sm:px-6 lg:px-8 lg:py-8 space-y-5 sm:space-y-6 flex-1 w-full">
+        {linkError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+            <p className="font-semibold text-foreground">
+              {linkError === 'missing'
+                ? isJa ? 'この募集は開けません。募集が終了したか、リンクが正しくありません。' : 'This study is unavailable. It may have ended, or the link is wrong.'
+                : isJa ? '募集を読み込めませんでした。' : 'Could not load this study.'}
+            </p>
+            <div className="flex shrink-0 gap-2">
+              {linkError === 'failed' && (
+                <Button size="sm" onClick={() => window.location.reload()} className="h-7 text-xs">
+                  {isJa ? '再読み込み' : 'Reload'}
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={dismissLinkError} className="h-7 text-xs">
+                {isJa ? '閉じる' : 'Close'}
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* 最上部：セッション別ダッシュボード */}
         <div className="space-y-4">
           {/* ① 学内対面実験セッション */}

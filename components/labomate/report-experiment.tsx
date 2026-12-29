@@ -6,6 +6,7 @@ import { Flag, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
+import { loginHref } from '@/lib/login-return'
 import { REPORT_DETAIL_MAX, REPORT_REASONS } from '@/lib/report'
 
 /** 募集の詳細の下に置く通報フォーム。募集を切り替えたら key で作り直す */
@@ -66,7 +67,7 @@ export function ReportExperiment({ experimentId }: { experimentId: string }) {
       {open &&
         (!user ? (
           <p className="text-[11px] text-muted-foreground text-center">
-            通報するには<Link href="/login" className="text-primary underline">ログイン</Link>
+            通報するには<Link href={loginHref(experimentId)} className="text-primary underline">ログイン</Link>
             が必要です。
           </p>
         ) : (

@@ -59,6 +59,7 @@ import { normalizeCompletionCode } from '@/lib/completion-code'
 import { googleCalendarUrl } from '@/lib/calendar-export'
 import { buildCalendarEvents } from '@/components/labomate/participant-calendar'
 import { useAuth } from '@/lib/auth-context'
+import { loginHref } from '@/lib/login-return'
 import { verifyAcademicEmail } from '@/lib/academic-auth'
 
 interface ExperimentDialogProps {
@@ -1824,57 +1825,67 @@ export function ExperimentDialog({
               <Button variant="outline" size="sm" onClick={handleClose} className="text-xs">
                 キャンセル
               </Button>
-              <Button
-                size="sm"
-                disabled={
-                  loading ||
-                  loadingProfile ||
-                  isBlockedByKeioRule ||
-                  isBlockedGeneral ||
-                  isSoldOut ||
-                  isOnlineSubmitDisabled ||
-                  isProfileMismatched ||
-                  !isAllConditionsSatisfied ||
-                  !realNameNative.trim() ||
-                  !realNameEnglish.trim() ||
-                  (!isOnline && Boolean(experiment.slots?.length) && !selectedSlotId)
-                }
-                onClick={handleApply}
-                className={`text-xs font-bold gap-1.5 min-w-32 ${
-                  isProfileMismatched
-                    ? 'bg-destructive/80 hover:bg-destructive text-destructive-foreground opacity-50 cursor-not-allowed'
-                    : isSoldOut
-                    ? 'bg-muted text-muted-foreground border border-border disabled:opacity-100'
-                    : 'bg-primary text-primary-foreground'
-                }`}
-              >
-                {loading ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
+              {!user && !isSoldOut ? (
+                <Link
+                  href={loginHref(String(experiment.id))}
+                  className="inline-flex h-7 min-w-32 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90"
+                >
                   <ShieldCheck className="size-3.5" />
-                )}
-                <span>
-                  {isBlockedByKeioRule
-                    ? '慶應認証バッジが必要です'
-                    : isProfileMismatched
-                    ? '条件不一致のため応募不可'
-                    : isBlockedGeneral
-                    ? isLongTerm
-                      ? '参加登録済みです'
-                      : '応募上限に達しています'
-                    : isSoldOut
-                    ? '定員に達しました'
-                    : !isAllConditionsSatisfied
-                    ? '参加条件の同意が必要です'
-                    : isLongTerm
-                    ? '継続実験に参加登録する'
-                    : isOnline
-                    ? isOnlineReserved
-                      ? '回答完了を記録する'
-                      : '枠を確保して参加する'
-                    : '応募を確定する'}
-                </span>
-              </Button>
+                  <span>ログインして参加する</span>
+                </Link>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={
+                    loading ||
+                    loadingProfile ||
+                    isBlockedByKeioRule ||
+                    isBlockedGeneral ||
+                    isSoldOut ||
+                    isOnlineSubmitDisabled ||
+                    isProfileMismatched ||
+                    !isAllConditionsSatisfied ||
+                    !realNameNative.trim() ||
+                    !realNameEnglish.trim() ||
+                    (!isOnline && Boolean(experiment.slots?.length) && !selectedSlotId)
+                  }
+                  onClick={handleApply}
+                  className={`text-xs font-bold gap-1.5 min-w-32 ${
+                    isProfileMismatched
+                      ? 'bg-destructive/80 hover:bg-destructive text-destructive-foreground opacity-50 cursor-not-allowed'
+                      : isSoldOut
+                      ? 'bg-muted text-muted-foreground border border-border disabled:opacity-100'
+                      : 'bg-primary text-primary-foreground'
+                  }`}
+                >
+                  {loading ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="size-3.5" />
+                  )}
+                  <span>
+                    {isBlockedByKeioRule
+                      ? '慶應認証バッジが必要です'
+                      : isProfileMismatched
+                      ? '条件不一致のため応募不可'
+                      : isBlockedGeneral
+                      ? isLongTerm
+                        ? '参加登録済みです'
+                        : '応募上限に達しています'
+                      : isSoldOut
+                      ? '定員に達しました'
+                      : !isAllConditionsSatisfied
+                      ? '参加条件の同意が必要です'
+                      : isLongTerm
+                      ? '継続実験に参加登録する'
+                      : isOnline
+                      ? isOnlineReserved
+                        ? '回答完了を記録する'
+                        : '枠を確保して参加する'
+                      : '応募を確定する'}
+                  </span>
+                </Button>
+              )}
             </div>
           </div>
         )}
