@@ -57,6 +57,7 @@ import {
   type ExperimentCategory,
 } from '@/lib/experiments'
 import { supabase } from '@/lib/supabase'
+import { isUpcomingBooking, parseSlotTime } from '@/lib/slot-time'
 import { useAuth } from '@/lib/auth-context'
 
 type StudyModeTab = 'all' | 'in-person' | 'online'
@@ -212,7 +213,7 @@ function toExperiment(item: any, bookingCounts: BookingCount[]): Experiment {
         ? isLongTerm
           ? 'オンライン（継続実験・Discord等）'
           : 'オンライン（Webアンケート）'
-        : 'SFC オミクロン館'),
+        : ''),
     mode: isOnline ? 'online' : 'in-person',
     durationMins: Number(item.duration_mins) || parseInt(item.duration) || 30,
     duration_mins: Number(item.duration_mins) || parseInt(item.duration) || 30,
@@ -689,12 +690,34 @@ export function Dashboard() {
     [userApplications, experiments, isApplicationOnline, isJa]
   )
 
-  const nextInPersonBooking = inPersonBookings.length > 0 ? inPersonBookings[0] : null
+  const findExperiment = (id: unknown) => experiments.find((e) => String(e.id) === String(id))
+  const isUpcoming = (a: UserApplicationRecord) =>
+    isUpcomingBooking(a, findExperiment(a.experiment_id) as any)
+
+  // 対面はこれからの予約を日時の早い順に。日時が読み取れないものは最後
+  const slotStartMs = (a: UserApplicationRecord) =>
+    parseSlotTime(a.slot_time, a.applied_at)?.start.getTime() ?? Number.MAX_SAFE_INTEGER
+  const upcomingInPerson = inPersonBookings
+    .filter(isUpcoming)
+    .sort((a, b) => slotStartMs(a) - slotStartMs(b))
+
+  // オンラインは回答締切の近い順に。期限なし・継続実験は後ろ
+  const deadlineMs = (a: UserApplicationRecord) => {
+    const exp = findExperiment(a.experiment_id) as any
+    if (!exp || exp.is_long_term) return Number.MAX_SAFE_INTEGER
+    const hours = Number(exp.expiry_hours ?? 24)
+    return hours > 0 ? new Date(a.applied_at).getTime() + hours * 3600_000 : Number.MAX_SAFE_INTEGER
+  }
+  const upcomingOnline = onlineReservedBookings
+    .filter(isUpcoming)
+    .sort((a, b) => deadlineMs(a) - deadlineMs(b))
+
+  const nextInPersonBooking = upcomingInPerson[0] ?? null
   const nextInPersonExperiment = nextInPersonBooking
     ? experiments.find((e) => String(e.id) === String(nextInPersonBooking.experiment_id))
     : null
 
-  const nextOnlineBooking = onlineReservedBookings.length > 0 ? onlineReservedBookings[0] : null
+  const nextOnlineBooking = upcomingOnline[0] ?? null
   const nextOnlineExperiment = nextOnlineBooking
     ? experiments.find((e) => String(e.id) === String(nextOnlineBooking.experiment_id))
     : null
@@ -827,7 +850,7 @@ export function Dashboard() {
                   onClick={() => openBookingsModal('in-person')}
                   className="text-xs font-bold text-primary hover:underline flex items-center gap-1 self-start sm:self-auto"
                 >
-                  <span>{isJa ? `対面予定（全${inPersonBookings.length}件）を確認` : `View all (${inPersonBookings.length})`}</span>
+                  <span>{isJa ? `対面の予約一覧（今後${upcomingInPerson.length}件）` : `View all (${upcomingInPerson.length})`}</span>
                   <ArrowRight className="size-3.5" />
                 </button>
               </div>
@@ -845,14 +868,18 @@ export function Dashboard() {
                         <span>{nextInPersonBooking.slot_time}</span>
                       </span>
                     )}
-                    <span className="flex items-center gap-1">
-                      <MapPin className="size-3.5" />
-                      <span>{nextInPersonExperiment?.location || 'SFC オミクロン館'}</span>
-                    </span>
-                    <span className="flex items-center gap-1 text-foreground/80 font-medium">
-                      <Gift className="size-3.5 text-amber-500" />
-                      <span>謝礼: {(nextInPersonExperiment as any)?.reward || (nextInPersonExperiment?.rewardAmount ? formatYen(nextInPersonExperiment.rewardAmount) : '謝礼あり')}</span>
-                    </span>
+                    {nextInPersonExperiment?.location && (
+                      <span className="flex items-center gap-1">
+                        <MapPin className="size-3.5" />
+                        <span>{nextInPersonExperiment.location}</span>
+                      </span>
+                    )}
+                    {(nextInPersonExperiment as any)?.reward && (
+                      <span className="flex items-center gap-1 text-foreground/80 font-medium">
+                        <Gift className="size-3.5 text-amber-500" />
+                        <span>謝礼: {(nextInPersonExperiment as any).reward}</span>
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -929,9 +956,9 @@ export function Dashboard() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {onlineReservedBookings.length > 1 && (
+                  {upcomingOnline.length > 1 && (
                     <span className="text-[11px] text-muted-foreground">
-                      他 {onlineReservedBookings.length - 1}件あり
+                      他 {upcomingOnline.length - 1}件あり
                     </span>
                   )}
                   <button
@@ -943,7 +970,7 @@ export function Dashboard() {
                         : 'text-blue-600 dark:text-blue-400'
                     }`}
                   >
-                    <span>{isJa ? `オンライン一覧（全${onlineReservedBookings.length}件）` : `View all (${onlineReservedBookings.length})`}</span>
+                    <span>{isJa ? `オンライン一覧（今後${upcomingOnline.length}件）` : `View all (${upcomingOnline.length})`}</span>
                     <ArrowRight className="size-3.5" />
                   </button>
                 </div>
@@ -1041,6 +1068,23 @@ export function Dashboard() {
               </div>
             </section>
           ) : null}
+
+          {/* 終わった予約しかない種類も、一覧は開けるようにする */}
+          {((!nextInPersonBooking && inPersonBookings.length > 0) ||
+            (!nextOnlineBooking && onlineReservedBookings.length > 0)) && (
+            <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
+              {!nextInPersonBooking && inPersonBookings.length > 0 && (
+                <button type="button" onClick={() => openBookingsModal('in-person')} className="text-xs font-bold text-primary hover:underline">
+                  {isJa ? '対面の予約一覧' : 'In-person bookings'}
+                </button>
+              )}
+              {!nextOnlineBooking && onlineReservedBookings.length > 0 && (
+                <button type="button" onClick={() => openBookingsModal('online')} className="text-xs font-bold text-primary hover:underline">
+                  {isJa ? 'オンラインの予約一覧' : 'Online bookings'}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* どちらも予約がない場合 */}
           {!nextInPersonBooking && !nextOnlineBooking && (
