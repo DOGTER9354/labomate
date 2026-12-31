@@ -9,15 +9,6 @@ export const MAX_INTERESTS = 5
 export const MAX_INTEREST_LENGTH = 20
 export const AVATAR_MAX_EDGE = 400
 
-/** 項目ごとに公開を選べるもの（表示名とアイコンは常に公開） */
-export const PUBLIC_ITEMS = [
-  ['showBio', '自己紹介'],
-  ['showLab', '研究室・所属'],
-  ['showInterests', '興味分野'],
-  ['showPostings', 'プロフィールに募集の一覧を載せる（限定公開は載りません）'],
-  ['showBadge', '認証バッジをプロフィールに表示する（募集には常に表示されます）'],
-] as const
-
 export interface PublicProfile {
   displayName: string
   bio: string
@@ -25,11 +16,11 @@ export interface PublicProfile {
   interests: string[]
   avatarPath: string | null
   isPublic: boolean
-  showBio: boolean
-  showLab: boolean
-  showInterests: boolean
+  /** 募集一覧とバッジを出すか（非公開なら出さない） */
   showPostings: boolean
   showBadge: boolean
+  /** 表示名とアイコン以外をまとめて隠す */
+  isPrivate: boolean
   /** 認証先の大学名。get_profile で読んだときだけ入る */
   institution: string | null
 }
@@ -41,11 +32,9 @@ export const EMPTY_PUBLIC_PROFILE: PublicProfile = {
   interests: [],
   avatarPath: null,
   isPublic: false,
-  showBio: true,
-  showLab: true,
-  showInterests: true,
   showPostings: true,
   showBadge: true,
+  isPrivate: false,
   institution: null,
 }
 
@@ -54,7 +43,7 @@ export async function fetchPublicProfile(userId: string): Promise<PublicProfile 
   const { data, error } = await supabase
     .from('public_profiles')
     .select(
-      'display_name, bio, lab_name, interests, avatar_path, is_public, show_bio, show_lab, show_interests, show_postings, show_badge'
+      'display_name, bio, lab_name, interests, avatar_path, is_public, show_postings, show_badge, is_private'
     )
     .eq('id', userId)
     .maybeSingle()
@@ -81,32 +70,37 @@ function toProfile(userId: string, data: any): PublicProfile {
         ? data.avatar_path
         : null,
     isPublic: Boolean(data.is_public),
-    showBio: data.show_bio !== false,
-    showLab: data.show_lab !== false,
-    showInterests: data.show_interests !== false,
     showPostings: data.show_postings !== false,
     showBadge: data.show_badge !== false,
+    isPrivate: Boolean(data.is_private),
     institution: data.institution || null,
   }
 }
 
+// 非公開の設定は含めない（古い画面の保存で、非公開が戻らないように）
+const contentColumns = (p: PublicProfile) => ({
+  display_name: p.displayName.trim(),
+  bio: p.bio.trim(),
+  lab_name: p.labName.trim(),
+  interests: p.interests,
+  avatar_path: p.avatarPath,
+  // 非公開アカウントはないので、保存すると公開になる
+  is_public: true,
+  updated_at: new Date().toISOString(),
+})
+
 export async function savePublicProfile(userId: string, profile: PublicProfile): Promise<void> {
-  const { error } = await supabase.from('public_profiles').upsert({
-    id: userId,
-    display_name: profile.displayName.trim(),
-    bio: profile.bio.trim(),
-    lab_name: profile.labName.trim(),
-    interests: profile.interests,
-    avatar_path: profile.avatarPath,
-    // 非公開アカウントはないので、保存すると公開になる
-    is_public: true,
-    show_bio: profile.showBio,
-    show_lab: profile.showLab,
-    show_interests: profile.showInterests,
-    show_postings: profile.showPostings,
-    show_badge: profile.showBadge,
-    updated_at: new Date().toISOString(),
-  })
+  const { error } = await supabase
+    .from('public_profiles')
+    .upsert({ id: userId, ...contentColumns(profile) })
+  if (error) throw error
+}
+
+export async function setProfilePrivate(userId: string, isPrivate: boolean): Promise<void> {
+  const { error } = await supabase
+    .from('public_profiles')
+    .update({ is_private: isPrivate, updated_at: new Date().toISOString() })
+    .eq('id', userId)
   if (error) throw error
 }
 
@@ -141,10 +135,6 @@ async function setUpProfile(userId: string): Promise<PublicProfile> {
     ...(current ?? EMPTY_PUBLIC_PROFILE),
     displayName: current?.displayName || createDefaultDisplayName(),
     isPublic: true,
-    // 非公開にしていた人の入力は、本人がオンにするまで見せない
-    ...(current && !current.isPublic
-      ? { showBio: false, showLab: false, showInterests: false, showBadge: false }
-      : {}),
   }
   await savePublicProfile(userId, next)
   return next

@@ -4,54 +4,37 @@ import { BackLink } from '@/components/labomate/back-link'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { Badge } from '@/components/ui/badge'
 import { PublicProfileCard } from '@/components/labomate/public-profile-view'
 import { FollowButton } from '@/components/labomate/follow-button'
 import { fetchMyFollowerCount } from '@/lib/follows'
-import { parseSlotTime } from '@/components/labomate/participant-calendar'
+import { ProfilePostings } from '@/components/labomate/profile-postings'
+import { PrivateNotice } from '@/components/labomate/private-notice'
 import { useAuth } from '@/lib/auth-context'
-import { experimentImageUrl } from '@/lib/experiment-images'
-import { resolveImagePaths } from '@/lib/experiments'
-import { fetchVisibleProfile, type PublicProfile } from '@/lib/public-profile'
-import { supabase } from '@/lib/supabase'
-
-interface Posting {
-  id: string
-  title: string
-  labName: string
-  cover: string | null
-  ended: boolean
-}
-
-/** 対面の募集で、すべての枠の日時が過ぎていれば終了。オンライン・継続実験には終了日がない */
-function isEnded(row: any): boolean {
-  if (row.is_long_term || row.survey_url) return false
-  let slots = row.slots
-  if (typeof slots === 'string') {
-    try {
-      slots = JSON.parse(slots)
-    } catch {
-      return false
-    }
-  }
-  if (!Array.isArray(slots) || slots.length === 0) return false
-  return slots.every((slot: any) => {
-    const parsed = parseSlotTime(slot?.time ?? null, row.created_at)
-    if (!parsed) return false
-    const end = parsed.end ?? new Date(parsed.start.getTime() + 24 * 60 * 60 * 1000)
-    return end.getTime() < Date.now()
-  })
-}
+import { fetchPublicProfile, fetchVisibleProfile, type PublicProfile } from '@/lib/public-profile'
 
 export default function PublicProfilePage() {
   const { id } = useParams<{ id: string }>()
   const { user, loading: authLoading } = useAuth()
   const [profile, setProfile] = useState<PublicProfile | null>(null)
-  const [postings, setPostings] = useState<Posting[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [followers, setFollowers] = useState<{ userId: string; count: number } | null>(null)
   const isOwnPage = Boolean(user && user.id === id)
+  const [ownPrivate, setOwnPrivate] = useState(false)
+
+  useEffect(() => {
+    setOwnPrivate(false)
+    if (!isOwnPage) return
+    let cancelled = false
+    fetchPublicProfile(id)
+      .then((own) => {
+        if (!cancelled) setOwnPrivate(Boolean(own?.isPrivate))
+      })
+      .catch((e) => console.warn('Failed to load own profile:', e))
+    return () => {
+      cancelled = true
+    }
+  }, [isOwnPage, id])
 
   useEffect(() => {
     if (!isOwnPage) return
@@ -74,28 +57,8 @@ export default function PublicProfilePage() {
       try {
         // ログインしていない人は読めないので、問い合わせない
         const nextProfile = user && /^[0-9a-f-]{36}$/i.test(id) ? await fetchVisibleProfile(id) : null
-        let nextPostings: Posting[] = []
-        if (nextProfile?.showPostings) {
-          const { data, error } = await supabase
-            .from('experiments')
-            .select('id, title, lab_name, image_paths, slots, survey_url, is_long_term, created_at')
-            .eq('created_by', id)
-            .is('withdrawn_at', null)
-            .or('is_private.is.null,is_private.eq.false') // 限定公開は載せない
-            .order('created_at', { ascending: false })
-          if (error) throw error
-          nextPostings = (data || []).map((row: any) => ({
-            id: String(row.id),
-            title: row.title || '無題の実験',
-            labName: row.lab_name || '',
-            cover: resolveImagePaths(row.image_paths)[0] ?? null,
-            ended: isEnded(row),
-          }))
-          nextPostings.sort((a, b) => Number(a.ended) - Number(b.ended))
-        }
         if (cancelled) return
         setProfile(nextProfile)
-        setPostings(nextPostings)
       } catch (e) {
         console.warn('Failed to load public profile page:', e)
         if (!cancelled) setFailed(true)
@@ -139,6 +102,7 @@ export default function PublicProfilePage() {
                 非公開です。このページはあなたにだけ表示されています。
               </p>
             )}
+            {ownPrivate && <PrivateNotice />}
             <PublicProfileCard profile={profile} />
             {profile.isPublic && !isOwnPage && <FollowButton key={id} targetId={id} />}
             {isOwnPage && followers?.userId === id && (
@@ -147,38 +111,7 @@ export default function PublicProfilePage() {
               </p>
             )}
 
-            {profile.showPostings && (
-            <section className="space-y-3">
-              <h2 className="text-sm font-bold">募集一覧（{postings.length}件）</h2>
-              {postings.length === 0 ? (
-                <p className="text-xs text-muted-foreground">公開中の募集はありません。</p>
-              ) : (
-                <ul className="space-y-2">
-                  {postings.map((posting) => (
-                    <li key={posting.id}>
-                      <Link
-                        href={`/?exp=${encodeURIComponent(posting.id)}`}
-                        className="flex items-center gap-3 rounded-xl border bg-card p-3 hover:border-primary/40"
-                      >
-                        {posting.cover && (
-                          <img
-                            src={experimentImageUrl(posting.cover)}
-                            alt=""
-                            className="size-14 shrink-0 rounded-lg object-cover"
-                          />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold line-clamp-2">{posting.title}</p>
-                          <p className="text-[11px] text-muted-foreground truncate">{posting.labName}</p>
-                        </div>
-                        {posting.ended && <Badge variant="outline">終了</Badge>}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            )}
+            {profile.showPostings && <ProfilePostings userId={id} />}
           </>
         )}
       </main>

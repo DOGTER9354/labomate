@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ExternalLink, X } from 'lucide-react'
+import { Edit3, ExternalLink, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PublicProfileCard, ProfileAvatar } from '@/components/labomate/public-profile-view'
+import { ProfilePostings } from '@/components/labomate/profile-postings'
+import { PrivateNotice } from '@/components/labomate/private-notice'
 import { removeUnusedImages, uploadExperimentImage } from '@/lib/experiment-images'
 import {
   AVATAR_MAX_EDGE,
@@ -15,7 +17,6 @@ import {
   MAX_INTERESTS,
   MAX_INTEREST_LENGTH,
   MAX_LAB_NAME,
-  PUBLIC_ITEMS,
   ensurePublicProfile,
   fetchVisibleProfile,
   savePublicProfile,
@@ -34,6 +35,7 @@ export function PublicProfileEditor({
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [interestInput, setInterestInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => {
@@ -97,26 +99,49 @@ export function PublicProfileEditor({
     }
   }
 
+  const startEdit = () => {
+    setForm(saved)
+    setInterestInput('')
+    setMessage(null)
+    setEditing(true)
+  }
+
+  const cancelEdit = () => {
+    // 保存しなかった画像は残さない
+    if (form.avatarPath && form.avatarPath !== saved.avatarPath) {
+      void removeUnusedImages(userId, [form.avatarPath])
+    }
+    setForm(saved)
+    setInterestInput('')
+    setMessage(null)
+    setEditing(false)
+  }
+
   const handleSave = async () => {
     if (!form.displayName.trim()) {
       setMessage({ ok: false, text: '表示名を入力してください。' })
       return
     }
+    // 「追加」を押さずに保存しても、入力した興味分野は残す
+    const typed = interestInput.trim()
+    const draft =
+      typed && !form.interests.includes(typed) && form.interests.length < MAX_INTERESTS
+        ? { ...form, interests: [...form.interests, typed] }
+        : form
     setBusy(true)
     setMessage(null)
     try {
-      await savePublicProfile(userId, form)
+      await savePublicProfile(userId, draft)
       if (saved.avatarPath && saved.avatarPath !== form.avatarPath) {
         void removeUnusedImages(userId, [saved.avatarPath])
       }
-      const next = { ...form, isPublic: true }
+      const next = { ...draft, isPublic: true }
       setSaved(next)
       setForm(next)
       onSaved?.(next)
-      setMessage({
-        ok: true,
-        text: '保存しました。',
-      })
+      setInterestInput('')
+      setEditing(false)
+      setMessage({ ok: true, text: '保存しました。' })
     } catch (e) {
       console.warn('Failed to save public profile:', e)
       setMessage({ ok: false, text: '保存できませんでした。通信環境を確認してください。' })
@@ -125,174 +150,175 @@ export function PublicProfileEditor({
     }
   }
 
+  if (state !== 'ready') {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {state === 'loading' ? '読み込み中...' : '公開プロフィールは現在利用できません。'}
+      </p>
+    )
+  }
+
+  const messageLine = message && (
+    <p
+      role="status"
+      className={`text-xs ${message.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}
+    >
+      {message.text}
+    </p>
+  )
+
+  if (!editing) {
+    // 本人には、非公開でも全部の内容を見せる
+    return (
+      <div className="space-y-4">
+        {saved.isPrivate && <PrivateNotice />}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">
+            {saved.isPrivate ? 'あなたの公開プロフィール' : 'ログインした人には、次のように表示されます。'}
+          </p>
+          <div className="flex items-center gap-3">
+            <Link href={`/u/${userId}`} className="flex items-center gap-1 text-xs font-bold text-primary">
+              自分の公開ページを見る
+              <ExternalLink className="size-3" />
+            </Link>
+            <Button type="button" size="sm" variant="outline" onClick={startEdit} className="gap-1.5">
+              <Edit3 className="size-3.5" />
+              編集する
+            </Button>
+          </div>
+        </div>
+        {messageLine}
+        <PublicProfileCard profile={{ ...saved, showBadge: true }} />
+        {!saved.isPrivate && (
+          <p className="text-xs text-muted-foreground">
+            非公開にする場合は、「設定」タブの「プライバシー設定」で変えられます。
+          </p>
+        )}
+        <ProfilePostings userId={userId} />
+      </div>
+    )
+  }
+
   return (
     <div className="rounded-2xl border bg-card p-5 space-y-4 text-xs">
       <div className="space-y-0.5">
-        <h3 className="text-sm font-bold text-foreground">公開プロフィール</h3>
+        <h3 className="text-sm font-bold text-foreground">公開プロフィールを編集</h3>
         <p className="text-muted-foreground">
-          本名・メールアドレス・身体情報は公開されません。見られるのはログインした人だけです。
+          本名・メールアドレス・身体情報は公開されません。
         </p>
       </div>
 
-      {state === 'loading' && <p className="text-muted-foreground">読み込み中...</p>}
-      {state === 'unavailable' && (
-        <p className="text-muted-foreground">公開プロフィールは現在利用できません。</p>
-      )}
+      <div className="flex items-center gap-3">
+        <ProfileAvatar path={form.avatarPath} />
+        <label className="cursor-pointer rounded-lg border px-3 py-1.5 font-bold hover:bg-muted">
+          画像を選ぶ
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              void handleAvatar(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+        </label>
+        {form.avatarPath && (
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground"
+            onClick={() => update({ avatarPath: null })}
+          >
+            画像を外す
+          </button>
+        )}
+      </div>
 
-      {state === 'ready' && (
-        <>
-          <div className="flex items-center gap-3">
-            <ProfileAvatar path={form.avatarPath} />
-            <label className="cursor-pointer rounded-lg border px-3 py-1.5 font-bold hover:bg-muted">
-              画像を選ぶ
-              <input
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                disabled={busy}
-                onChange={(e) => {
-                  void handleAvatar(e.target.files?.[0])
-                  e.target.value = ''
-                }}
-              />
-            </label>
-            {form.avatarPath && (
+      <label className="block space-y-1">
+        <span className="font-medium text-muted-foreground">表示名（必須）</span>
+        <Input
+          value={form.displayName}
+          maxLength={MAX_DISPLAY_NAME}
+          placeholder="他の人に見せる名前"
+          onChange={(e) => update({ displayName: e.target.value })}
+        />
+      </label>
+
+      <label className="block space-y-1">
+        <span className="font-medium text-muted-foreground">研究室・所属（任意）</span>
+        <Input
+          value={form.labName}
+          maxLength={MAX_LAB_NAME}
+          placeholder="例: ○○研究会"
+          onChange={(e) => update({ labName: e.target.value })}
+        />
+      </label>
+
+      <label className="block space-y-1">
+        <span className="font-medium text-muted-foreground">
+          自己紹介（{form.bio.length}/{MAX_BIO}）
+        </span>
+        <textarea
+          value={form.bio}
+          maxLength={MAX_BIO}
+          rows={4}
+          className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          onChange={(e) => update({ bio: e.target.value })}
+        />
+      </label>
+
+      <div className="space-y-1.5">
+        <span className="font-medium text-muted-foreground">
+          興味分野（{form.interests.length}/{MAX_INTERESTS}）
+        </span>
+        {form.interests.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {form.interests.map((interest) => (
               <button
+                key={interest}
                 type="button"
-                className="text-muted-foreground hover:text-foreground"
-                onClick={() => update({ avatarPath: null })}
+                aria-label={`${interest} を削除`}
+                className="flex items-center gap-1 rounded-full border px-2.5 py-1 hover:bg-muted"
+                onClick={() => update({ interests: form.interests.filter((i) => i !== interest) })}
               >
-                画像を外す
+                {interest}
+                <X className="size-3" />
               </button>
-            )}
-          </div>
-
-          <label className="block space-y-1">
-            <span className="font-medium text-muted-foreground">表示名（必須）</span>
-            <Input
-              value={form.displayName}
-              maxLength={MAX_DISPLAY_NAME}
-              placeholder="他の人に見せる名前"
-              onChange={(e) => update({ displayName: e.target.value })}
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="font-medium text-muted-foreground">研究室・所属（任意）</span>
-            <Input
-              value={form.labName}
-              maxLength={MAX_LAB_NAME}
-              placeholder="例: ○○研究会"
-              onChange={(e) => update({ labName: e.target.value })}
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="font-medium text-muted-foreground">
-              自己紹介（{form.bio.length}/{MAX_BIO}）
-            </span>
-            <textarea
-              value={form.bio}
-              maxLength={MAX_BIO}
-              rows={4}
-              className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-              onChange={(e) => update({ bio: e.target.value })}
-            />
-          </label>
-
-          <div className="space-y-1.5">
-            <span className="font-medium text-muted-foreground">
-              興味分野（{form.interests.length}/{MAX_INTERESTS}）
-            </span>
-            {form.interests.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {form.interests.map((interest) => (
-                  <button
-                    key={interest}
-                    type="button"
-                    aria-label={`${interest} を削除`}
-                    className="flex items-center gap-1 rounded-full border px-2.5 py-1 hover:bg-muted"
-                    onClick={() => update({ interests: form.interests.filter((i) => i !== interest) })}
-                  >
-                    {interest}
-                    <X className="size-3" />
-                  </button>
-                ))}
-              </div>
-            )}
-            {form.interests.length < MAX_INTERESTS && (
-              <div className="flex gap-2">
-                <Input
-                  value={interestInput}
-                  maxLength={MAX_INTEREST_LENGTH}
-                  placeholder="例: 認知科学"
-                  onChange={(e) => setInterestInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    // 日本語入力の変換確定の Enter は無視する
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                      e.preventDefault()
-                      addInterest()
-                    }
-                  }}
-                />
-                <Button type="button" variant="outline" onClick={addInterest}>
-                  追加
-                </Button>
-              </div>
-            )}
-          </div>
-
-          <fieldset className="space-y-1.5">
-            <legend className="font-medium text-muted-foreground">
-              公開する項目（表示名とアイコンは常に公開されます）
-            </legend>
-            {PUBLIC_ITEMS.map(([key, label]) => (
-              <label key={key} className="flex items-center gap-2 text-foreground">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={form[key]}
-                  onChange={(e) => update({ [key]: e.target.checked })}
-                />
-                {label}
-              </label>
             ))}
-          </fieldset>
-
-          <div className="space-y-1.5">
-            <p className="font-medium text-muted-foreground">他の人からの見え方</p>
-            <PublicProfileCard
-              profile={{
-                ...form,
-                bio: form.showBio ? form.bio : '',
-                labName: form.showLab ? form.labName : '',
-                interests: form.showInterests ? form.interests : [],
+          </div>
+        )}
+        {form.interests.length < MAX_INTERESTS && (
+          <div className="flex gap-2">
+            <Input
+              value={interestInput}
+              maxLength={MAX_INTEREST_LENGTH}
+              placeholder="例: 認知科学"
+              onChange={(e) => setInterestInput(e.target.value)}
+              onKeyDown={(e) => {
+                // 日本語入力の変換確定の Enter は無視する
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  addInterest()
+                }
               }}
             />
-          </div>
-
-          {message && (
-            <p
-              role="status"
-              className={message.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}
-            >
-              {message.text}
-            </p>
-          )}
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" onClick={handleSave} disabled={busy}>
-              {busy ? '処理中...' : '公開プロフィールを保存'}
+            <Button type="button" variant="outline" onClick={addInterest}>
+              追加
             </Button>
-            {saved.displayName && (
-              <Link href={`/u/${userId}`} className="flex items-center gap-1 font-bold text-primary">
-                自分の公開ページを見る
-                <ExternalLink className="size-3" />
-              </Link>
-            )}
           </div>
-        </>
-      )}
+        )}
+      </div>
+
+      {messageLine}
+
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" onClick={cancelEdit} disabled={busy}>
+          キャンセル
+        </Button>
+        <Button type="button" onClick={handleSave} disabled={busy}>
+          {busy ? '処理中...' : '保存する'}
+        </Button>
+      </div>
     </div>
   )
 }

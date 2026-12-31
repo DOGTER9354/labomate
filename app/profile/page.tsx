@@ -367,6 +367,12 @@ export default function ProfilePage() {
     }))
   }
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'settings') {
+      setActiveTab('settings')
+    }
+  }, [])
+
   // 画面上部の名前は、公開の表示名にする
   const headerName = (user && avatar?.userId === user.id && avatar.name) || profile.name
 
@@ -687,12 +693,17 @@ export default function ProfilePage() {
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
+                {/* プロフィールのタブでは、公開されると誤解しないように本名などを出さない */}
+                {activeTab !== 'basic' && (
+                <>
                 {profile.realNameNative && profile.realNameEnglish ? (
                   <span className="font-semibold text-foreground/80 mr-2">
                     {profile.realNameNative} ({profile.realNameEnglish}) ·
                   </span>
                 ) : null}
                 {profile.faculty} · {profile.grade} · {profile.email}
+                </>
+                )}
               </p>
             </div>
           </div>
@@ -1425,6 +1436,24 @@ export default function ProfilePage() {
                   </Button>
                 )}
               </div>
+
+              {user && (
+                <Link
+                  href="/settings/privacy"
+                  // 戻ったときに設定タブを開けるように、今のタブを URL に残す
+                  onClick={() => window.history.replaceState(null, '', '/profile?tab=settings')}
+                  className="flex items-center justify-between gap-2 pb-3 border-b"
+                >
+                  <div className="space-y-0.5">
+                    <p className="font-bold text-foreground flex items-center gap-1.5">
+                      <ShieldCheck className="size-3.5 text-muted-foreground" />
+                      <span>プライバシー設定</span>
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">公開プロフィールを非公開にする</p>
+                  </div>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </Link>
+              )}
 
               <div className="flex items-center justify-between pb-3 border-b">
                 <div className="space-y-0.5">
