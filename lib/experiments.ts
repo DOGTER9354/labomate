@@ -108,7 +108,7 @@ export const FILTERS: { id: FilterId; label: string }[] = [
   { id: 'all', label: 'すべて' },
   { id: 'high-reward', label: '¥2,000以上' },
   { id: 'short-time', label: '30分以内' },
-  { id: 'in-person', label: '対面実験' },
+  { id: 'in-person', label: '対面' },
   { id: 'online', label: 'オンライン' },
 ]
 

@@ -889,7 +889,7 @@ export function CreateExperimentDialog({
     }
 
     if (mode === 'in-person' && slots.length === 0) {
-      setErrorMsg('対面実験の募集スロット枠（初回オリエンテーション・実験日時など）を少なくとも1つ追加してください。')
+      setErrorMsg('対面の募集スロット枠（初回オリエンテーション・実験日時など）を少なくとも1つ追加してください。')
       return
     }
 
@@ -955,7 +955,7 @@ export function CreateExperimentDialog({
     try {
       const finalRewardType =
         mode === 'online' && !isLongTerm
-          ? '謝礼なし（学内協力・ボランティア型）'
+          ? '謝礼なし（ボランティア）'
           : rewardType === 'その他'
           ? customRewardType.trim() || 'その他'
           : rewardType
@@ -978,7 +978,7 @@ export function CreateExperimentDialog({
             })
           : []
 
-      const generatedRequirements: string[] = ['慶應義塾大学の学生・院生']
+      const generatedRequirements: string[] = []
       if (requiresKeioBadge) generatedRequirements.push('慶應認証バッジ限定')
       if (filterPriorKnowledge) generatedRequirements.push('事前知識なし限定')
       if (filterSameLab) generatedRequirements.push('同研究室所属者不可')
@@ -1345,7 +1345,7 @@ export function CreateExperimentDialog({
                       }`}
                     >
                       <Building2 className="size-4" />
-                      <span>対面実験</span>
+                      <span>対面</span>
                     </button>
                     <button
                       type="button"
@@ -1556,7 +1556,7 @@ export function CreateExperimentDialog({
                     </Label>
                     <Input
                       required
-                      placeholder="例: SFC 中澤研究室 (d-hacks)"
+                      placeholder="例: ○○研究室"
                       value={labName}
                       onChange={(e) => setLabName(e.target.value)}
                       className="text-xs h-10"
@@ -1571,7 +1571,7 @@ export function CreateExperimentDialog({
                       </Label>
                       <Input
                         required
-                        placeholder="例: SFC オミクロン館 2F / メディアセンター 1F"
+                        placeholder="例: ○○棟 2F / 図書館 1F"
                         value={location}
                         onChange={(e) => setLocation(e.target.value)}
                         className="text-xs h-10"
@@ -1677,7 +1677,7 @@ export function CreateExperimentDialog({
                         <div className="space-y-0.5">
                           <p className="font-bold text-foreground">単発オンライン回答の謝礼について</p>
                           <p className="text-[11px] text-muted-foreground leading-relaxed">
-                            現在、単発のオンライン調査は「学内協力・ボランティア型（謝礼なし）」の募集のみ受け付けています。
+                            現在、単発のオンライン調査は「謝礼なし（ボランティア）」の募集のみ受け付けています。
                           </p>
                         </div>
                       </div>
@@ -2229,7 +2229,7 @@ export function CreateExperimentDialog({
                   )}
                 </div>
 
-                {/* スロット設定（対面実験の場合） */}
+                {/* スロット設定（対面の場合） */}
                 {mode === 'in-person' && (
                   <div className="space-y-4 border-t pt-4">
                     <div className="flex items-center justify-between">

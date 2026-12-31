@@ -23,7 +23,7 @@ export function getRewardInfo(exp: any): { reward: string; rewardAmount?: number
   if (!exp) return null
   const type = String(exp.rewardType ?? exp.reward_type ?? '').trim()
   const amount = Number(exp.rewardAmount ?? exp.reward_amount) || 0
-  const hasType = type !== '' && type !== '謝礼なし'
+  const hasType = type !== '' && !type.startsWith('謝礼なし')
   if (!hasType && amount <= 0) return null
   const reward = amount > 0 ? `${hasType ? `${type} ` : ''}${formatYen(amount)}` : type
   return { reward, rewardAmount: amount > 0 ? amount : undefined }

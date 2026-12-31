@@ -247,14 +247,14 @@ export default function ProfilePage() {
             if (data.is_academic_verified) {
               verified = true
               verifiedAcademicEmail = data.academic_email
-              verifiedInstitution = data.academic_institution || '慶應義塾大学'
+              verifiedInstitution = data.academic_institution || (isKeioEmail(data.academic_email) ? '慶應義塾大学' : '大学・研究機関')
               try {
                 localStorage.setItem(
                   `academic_verified_${user.id}`,
                   JSON.stringify({
                     isVerified: true,
                     academicEmail: data.academic_email,
-                    institutionName: data.academic_institution || '慶應義塾大学',
+                    institutionName: data.academic_institution || (isKeioEmail(data.academic_email) ? '慶應義塾大学' : '大学・研究機関'),
                   })
                 )
               } catch (e) {}
@@ -862,7 +862,7 @@ export default function ProfilePage() {
                     )}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    公式な大学・研究機関メールを認証することで、学内・大学間限定の実験や調査に参加できるようになります。
+                    公式な大学・研究機関メールを認証することで、認証が必要な募集に参加できるようになります。
                   </p>
                 </div>
               </div>
@@ -996,7 +996,7 @@ export default function ProfilePage() {
                     value={formData.realNameNative}
                     onChange={(e) => setFormData({ ...formData, realNameNative: e.target.value })}
                     className={!isEditing ? 'bg-muted/40 cursor-default focus-visible:ring-0' : ''}
-                    placeholder="例: 慶應 太郎 / 张伟"
+                    placeholder="例: 山田 太郎 / 张伟"
                   />
                 </div>
 
@@ -1010,7 +1010,7 @@ export default function ProfilePage() {
                     value={formData.realNameEnglish}
                     onChange={(e) => setFormData({ ...formData, realNameEnglish: e.target.value })}
                     className={!isEditing ? 'bg-muted/40 cursor-default focus-visible:ring-0' : ''}
-                    placeholder="例: Taro Keio / Wei Zhang"
+                    placeholder="例: Taro Yamada / Wei Zhang"
                   />
                 </div>
 
@@ -1626,7 +1626,7 @@ export default function ProfilePage() {
                   <Badge variant="secondary" className="text-[10px] px-1.5 py-0">研究者向け</Badge>
                   <h4 className="font-bold text-foreground text-sm">実験募集・参加枠の管理</h4>
                   <p className="text-muted-foreground leading-relaxed text-[11px]">
-                    1. 「募集」タブから新規の対面実験またはアンケートを作成<br />
+                    1. 「募集」タブから新規の対面募集またはアンケートを作成<br />
                     2. 実施場所・所要時間・謝礼内容・募集スロット枠を設定<br />
                     3. 応募状況のリアルタイム確認や不要になった募集の取り下げが可能
                   </p>
@@ -1803,8 +1803,8 @@ export default function ProfilePage() {
             <DialogTitle>{isJa ? '本当に解除しますか？' : 'Remove verification?'}</DialogTitle>
             <DialogDescription>
               {isJa
-                ? '大学認証を解除すると、認証バッジが外れ、学内限定の実験や調査に参加できなくなります。再度認証すれば元に戻せます。'
-                : 'Your verification badge will be removed and you will lose access to campus-only studies. You can verify again later.'}
+                ? '大学認証を解除すると、認証バッジが外れ、認証が必要な募集に参加できなくなります。再度認証すれば元に戻せます。'
+                : 'Your verification badge will be removed and you will lose access to studies that require verification. You can verify again later.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

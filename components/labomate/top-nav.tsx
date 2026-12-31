@@ -101,7 +101,7 @@ export function TopNav({
                 variant="secondary"
                 className="text-[8px] sm:text-[9px] px-1 sm:px-1.5 py-0 font-bold bg-primary/10 text-primary border border-primary/20 uppercase shrink-0"
               >
-                Keio SFC
+                SFC発
               </Badge>
             </div>
             <span className="hidden sm:block text-[10px] text-muted-foreground leading-tight mt-0.5 truncate">

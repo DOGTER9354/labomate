@@ -768,7 +768,7 @@ export function ExperimentDialog({
 
   const typeDisplay =
     isOnline && !isLongTerm
-      ? '学内協力（謝礼なし）'
+      ? '謝礼なし（ボランティア）'
       : rewardType === '謝礼なし' || rewardType.includes('謝礼なし')
       ? '謝礼なし'
       : rewardType.includes('Amazon')
@@ -1703,7 +1703,7 @@ export function ExperimentDialog({
                       母国語表記（漢字・ひらがな等）*
                     </Label>
                     <Input
-                      placeholder="例: 慶應 太郎 / 张伟"
+                      placeholder="例: 山田 太郎 / 张伟"
                       value={realNameNative}
                       onChange={(e) => setRealNameNative(e.target.value)}
                       className="text-xs"
@@ -1715,7 +1715,7 @@ export function ExperimentDialog({
                       英語・ローマ字表記 *
                     </Label>
                     <Input
-                      placeholder="例: Taro Keio / Wei Zhang"
+                      placeholder="例: Taro Yamada / Wei Zhang"
                       value={realNameEnglish}
                       onChange={(e) => setRealNameEnglish(e.target.value)}
                       className="text-xs font-mono"

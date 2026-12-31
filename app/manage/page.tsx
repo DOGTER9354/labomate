@@ -367,8 +367,8 @@ export default function ManagePage() {
               </p>
               <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
                 {isJa
-                  ? '慶應大学のアカウントでログインすると、作成した募集実験の管理や被験者名簿の確認ができます。'
-                  : 'Sign in with your Keio account to manage your studies and view participants.'}
+                  ? 'ログインすると、作成した募集実験の管理や被験者名簿の確認ができます。'
+                  : 'Sign in to manage your studies and view participants.'}
               </p>
               <Link href="/login" className="inline-block pt-1">
                 <Button size="sm" className="text-xs font-bold gap-1.5">
@@ -415,7 +415,7 @@ export default function ManagePage() {
                           </span>
                         ) : (
                           <span className="flex items-center gap-1">
-                            <Building2 className="size-3" /> 学内対面
+                            <Building2 className="size-3" /> 対面
                           </span>
                         )}
                       </Badge>
@@ -451,7 +451,7 @@ export default function ManagePage() {
                         <span>定員: {exp.spots_total || exp.spotsTotal || 0}名</span>
                       </span>
                       <span className="flex items-center gap-1 text-foreground/80 font-medium">
-                        謝礼: {exp.reward_type || exp.reward || '謝礼あり'}
+                        謝礼: {String(exp.reward_type || exp.reward || '謝礼あり').replace('学内協力・ボランティア型', 'ボランティア')}
                       </span>
                     </div>
                   </div>

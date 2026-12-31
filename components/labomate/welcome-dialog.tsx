@@ -27,7 +27,7 @@ export function WelcomeDialog({ open, onDismiss }: WelcomeDialogProps) {
   const points = [
     {
       icon: CalendarCheck,
-      text: isJa ? '学内の実験・アンケートに予約・回答できる' : 'Book lab studies and answer online surveys',
+      text: isJa ? '実験・アンケートに予約・回答できる' : 'Book lab studies and answer online surveys',
     },
     {
       icon: Coins,
@@ -52,7 +52,7 @@ export function WelcomeDialog({ open, onDismiss }: WelcomeDialogProps) {
               {isJa ? 'CoLaboへようこそ！' : 'Welcome to CoLabo!'}
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              {isJa ? '慶應SFCの研究・プロジェクト共創プラットフォーム' : 'Research & project matching for Keio SFC'}
+              {isJa ? 'SFC発の研究・プロジェクト共創プラットフォーム' : 'Research & project matching, started at SFC'}
             </p>
           </div>
         </div>

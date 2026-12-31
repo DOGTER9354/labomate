@@ -321,7 +321,7 @@ export default function LoginPage() {
                     <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                       type="text"
-                      placeholder={isJa ? '慶應義塾大学 環境情報学部' : 'Keio University / Policy Studies'}
+                      placeholder={isJa ? '例: ○○大学 ○○学部' : 'e.g. University / Faculty'}
                       value={faculty}
                       onChange={(e) => setFaculty(e.target.value)}
                       className="pl-9 h-9 text-xs"

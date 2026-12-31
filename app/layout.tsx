@@ -14,7 +14,7 @@ const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: 'CoLabo (コラボ) | 学内研究・プロジェクト共創プラットフォーム',
+  title: 'CoLabo (コラボ) | 大学の研究・プロジェクト共創プラットフォーム',
   description: 'SFC発の被験者募集＆プロジェクトメンバーマッチングプラットフォーム',
   manifest: '/manifest.json',
   appleWebApp: {
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     apple: '/colabo-icon-180.png',
   },
   openGraph: {
-    title: 'CoLabo (コラボ) | SFC学内研究・プロジェクト共創プラットフォーム',
+    title: 'CoLabo (コラボ) | 大学の研究・プロジェクト共創プラットフォーム',
     description: 'SFC発の被験者募集＆プロジェクトマッチングプラットフォーム',
     url: SITE_URL,
     siteName: 'CoLabo',
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary',
     title: 'CoLabo (コラボ)',
-    description: 'SFC学内研究・プロジェクト共創プラットフォーム',
+    description: '大学の研究・プロジェクト共創プラットフォーム',
     images: ['/colabo-icon-512.png'],
   },
 }

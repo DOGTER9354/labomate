@@ -403,7 +403,7 @@ export function RosterDialog({
                   </span>
                 ) : (
                   <span className="flex items-center gap-1">
-                    <Building2 className="size-3" /> 学内対面実験
+                    <Building2 className="size-3" /> 対面
                   </span>
                 )}
               </Badge>

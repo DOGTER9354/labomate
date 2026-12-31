@@ -273,13 +273,13 @@ export function MyBookingsDialog({
             </span>
             <DialogTitle className="text-base font-bold text-foreground">
               {activeTab === 'in-person'
-                ? '対面参加予定の実験一覧'
+                ? '対面の参加予定一覧'
                 : 'オンライン実験・調査一覧'}
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
             {activeTab === 'in-person'
-              ? 'あなたが現在予約している対面実験の一覧です。'
+              ? 'あなたが現在予約している対面の一覧です。'
               : '参加中・回答待ちのオンライン実験および調査の一覧です。'}
           </DialogDescription>
         </DialogHeader>
@@ -296,7 +296,7 @@ export function MyBookingsDialog({
             }`}
           >
             <Building2 className="size-3.5" />
-            <span>対面実験 ({counts.inPerson})</span>
+            <span>対面 ({counts.inPerson})</span>
           </button>
           <button
             type="button"
@@ -329,7 +329,7 @@ export function MyBookingsDialog({
             <div className="rounded-xl border border-dashed bg-muted/20 p-8 text-center space-y-1.5">
               <p className="text-xs font-bold text-foreground">
                 {activeTab === 'in-person'
-                  ? '現在予約中の対面実験はありません'
+                  ? '現在予約中の対面の予定はありません'
                   : '参加中・回答待ちのオンライン実験はありません'}
               </p>
               <p className="text-[11px] text-muted-foreground">

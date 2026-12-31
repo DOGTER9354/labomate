@@ -19,7 +19,7 @@ const STEPS: TourStep[] = [
     selector: '[data-tour="mode-tabs"]',
     title: { ja: '実験の種類を切り替え', en: 'Switch study type' },
     body: {
-      ja: '「学内対面」と「オンライン」で絞り込めます。対面は日時を予約、オンラインは期限内にフォームへ回答します。',
+      ja: '「対面」と「オンライン」で絞り込めます。対面は日時を予約、オンラインは期限内にフォームへ回答します。',
       en: 'Filter by In-Person (book a time slot) or Online (answer a form before the deadline).',
     },
   },

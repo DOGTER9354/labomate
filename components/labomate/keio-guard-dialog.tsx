@@ -33,7 +33,7 @@ export function KeioGuardDialog({
   const [step, setStep] = useState<'input_email' | 'input_code' | 'success'>('input_email')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
-  const [institution, setInstitution] = useState('慶應義塾大学')
+  const [institution, setInstitution] = useState('大学・研究機関')
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [devHint, setDevHint] = useState<string | null>(null)
@@ -184,7 +184,7 @@ export function KeioGuardDialog({
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-            大学メールアドレス宛に6桁のワンタイム確認コードを送信し、学内所属を認証します（ログイン用のアカウントメールはそのまま保持されます）。
+            大学メールアドレス宛に6桁のワンタイム確認コードを送信し、所属を認証します（ログイン用のアカウントメールはそのまま保持されます）。
           </DialogDescription>
         </DialogHeader>
 
@@ -193,7 +193,7 @@ export function KeioGuardDialog({
             <div className="p-3 rounded-xl bg-muted/30 border space-y-1.5 text-xs">
               <span className="font-bold text-foreground flex items-center gap-1.5">
                 <span>対応ドメイン</span>
-                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">Keio / Academic</Badge>
+                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">Academic</Badge>
               </span>
               <p className="text-[11px] text-muted-foreground">
                 慶應義塾大学（<code>@keio.jp</code> / <code>@sfc.keio.ac.jp</code>）および各大学ドメイン（<code>@*.ac.jp</code>）
@@ -207,7 +207,7 @@ export function KeioGuardDialog({
               <Input
                 id="academicEmail"
                 type="email"
-                placeholder="username@keio.jp"
+                placeholder="username@example.ac.jp"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="text-xs font-mono"

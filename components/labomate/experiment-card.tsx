@@ -180,7 +180,7 @@ export function ExperimentCard({
                 </span>
               ) : (
                 <span className="flex items-center gap-1">
-                  <Building2 className="size-3" /> 学内対面・{isLongTerm ? '継続' : '単発'}
+                  <Building2 className="size-3" /> 対面・{isLongTerm ? '継続' : '単発'}
                 </span>
               )}
             </Badge>

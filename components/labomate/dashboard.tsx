@@ -142,7 +142,7 @@ function toExperiment(item: any, bookingCounts: BookingCount[]): Experiment {
 
   const rewardText =
     isOnline && !isLongTerm
-      ? '学内協力（謝礼なし）'
+      ? '謝礼なし（ボランティア）'
       : item.reward ||
         (Number(item.reward_amount) > 0
           ? `${item.reward_type ? `${item.reward_type} ` : ''}${formatYen(Number(item.reward_amount))}`
@@ -212,7 +212,7 @@ function toExperiment(item: any, bookingCounts: BookingCount[]): Experiment {
       ? item.requirements
       : item.requirements
       ? [item.requirements]
-      : ['慶應義塾大学の学生・院生'],
+      : [],
     description: item.description || '',
     ethicsId: item.ethics_id || 'ETH-2026-PENDING',
     surveyUrl: item.survey_url || undefined,
@@ -830,7 +830,7 @@ export function Dashboard() {
 
         {/* 最上部：セッション別ダッシュボード */}
         <div className="space-y-4">
-          {/* ① 学内対面実験セッション */}
+          {/* ① 対面セッション */}
           {nextInPersonBooking ? (
             <section
               aria-label="Your Next In-Person Session"
@@ -1014,7 +1014,7 @@ export function Dashboard() {
                       </span>
                       <span className="flex items-center gap-1">
                         <HeartHandshake className="size-3.5 text-muted-foreground" />
-                        <span>学内協力（謝礼なし）</span>
+                        <span>謝礼なし（ボランティア）</span>
                       </span>
                       <span className="text-[11px] text-muted-foreground font-mono">
                         エントリー: {formatAppliedDateTime(nextOnlineBooking.applied_at)}
@@ -1167,7 +1167,7 @@ export function Dashboard() {
               }`}
             >
               <Building2 className="size-3.5 sm:size-4 shrink-0" />
-              <span className="truncate">{isJa ? '学内対面' : 'In-Person'}</span>
+              <span className="truncate">{isJa ? '対面' : 'In-Person'}</span>
               <Badge
                 variant="secondary"
                 className={`text-[10px] px-1.5 py-0 shrink-0 ${
@@ -1289,9 +1289,9 @@ export function Dashboard() {
           <div>
             <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-balance text-foreground">
               {modeTab === 'in-person'
-                ? isJa ? '学内対面実験一覧' : 'In-Person Lab Studies'
+                ? isJa ? '現在募集中の対面実験・調査' : 'Active In-Person Studies'
                 : modeTab === 'online'
-                ? isJa ? 'オンライン実験・調査一覧' : 'Online Surveys & Studies'
+                ? isJa ? '現在募集中のオンライン実験・調査' : 'Active Online Studies'
                 : isJa ? '現在募集中の実験・調査' : 'Active Studies'}
             </h1>
             <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">

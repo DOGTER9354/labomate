@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     const parsed = parseAcademicEmail(email)
     if (!parsed) {
       return NextResponse.json(
-        { error: '慶應義塾大学（@keio.jp / @sfc.keio.ac.jp）または大学ドメイン（@*.ac.jp）のメールアドレスを入力してください。' },
+        { error: '大学のメールアドレス（@keio.jp や @*.ac.jp など）を入力してください。' },
         { status: 400 }
       )
     }
