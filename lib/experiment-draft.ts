@@ -29,6 +29,10 @@ export interface ExperimentDraft {
   onlineClosingDate: string
   allowMultipleSlots: boolean
   requiresKeioBadge: boolean
+  /** '' は募集の形式に合わせた初期値 */
+  realNameChoice: string
+  /** '' は定型文 */
+  realNameReason: string
   filterPriorKnowledge: boolean
   filterSameLab: boolean
   requiredDominantHand: 'any' | 'right' | 'left'
@@ -65,6 +69,8 @@ export const BLANK_DRAFT: ExperimentDraft = {
   onlineClosingDate: '',
   allowMultipleSlots: false,
   requiresKeioBadge: true,
+  realNameChoice: '',
+  realNameReason: '',
   filterPriorKnowledge: false,
   filterSameLab: false,
   requiredDominantHand: 'any',

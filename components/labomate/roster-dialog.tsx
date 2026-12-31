@@ -29,6 +29,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { requiresRealName } from '@/lib/real-name'
 import { isUpcomingBooking } from '@/lib/slot-time'
 import { notifyParticipants } from '@/lib/notify-participants'
 
@@ -372,7 +373,7 @@ export function RosterDialog({
     if (applicants.length === 0) return
 
     const headers = [
-      '氏名(母国語)',
+      requiresRealName(experiment) ? '氏名(母国語)' : '表示名',
       '氏名(英語)',
       'メールアドレス',
       '希望枠・日時',

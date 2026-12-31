@@ -1,5 +1,7 @@
 'use client'
 
+import { DEFAULT_REAL_NAME_REASON, requiresRealName } from '@/lib/real-name'
+import { MAX_DISPLAY_NAME } from '@/lib/public-profile'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import {
@@ -150,6 +152,8 @@ export function ExperimentDialog({
 
   const [realNameNative, setRealNameNative] = useState('')
   const [realNameEnglish, setRealNameEnglish] = useState('')
+  // 本名が不要な募集で、名簿に載せる名前
+  const [displayName, setDisplayName] = useState('')
   const [userDominantHand, setUserDominantHand] = useState('設定なし')
   const [userVision, setUserVision] = useState('設定なし')
   const [userGender, setUserGender] = useState('設定なし')
@@ -265,6 +269,9 @@ export function ExperimentDialog({
 
         setRealNameNative(nativeName)
         setRealNameEnglish(englishName)
+        // 公開プロフィールの表示名があれば入れておく
+        const publicProfile = await fetchPublicProfile(user.id).catch(() => null)
+        setDisplayName((current) => current || publicProfile?.displayName || '')
         setUserDominantHand(dominantHand || '設定なし')
         setUserVision(vision || '設定なし')
         setUserGender(gender || '設定なし')
@@ -526,6 +533,13 @@ export function ExperimentDialog({
     }
   }
 
+  const needsRealName = requiresRealName(experiment)
+  // 確保済みの回答枠を完了するときは、表示名は予約のときのものを使う
+  const isCompletingReserved = isOnline && !isLongTerm && isOnlineReserved
+  const isNameReady = needsRealName
+    ? Boolean(realNameNative.trim() && realNameEnglish.trim())
+    : isCompletingReserved || Boolean(displayName.trim())
+
   const handleApply = async () => {
     setErrorMessage(null)
 
@@ -565,10 +579,14 @@ export function ExperimentDialog({
       return
     }
 
-    const cleanNative = realNameNative.trim()
-    const cleanEnglish = realNameEnglish.trim()
-    if (!cleanNative || !cleanEnglish) {
-      setErrorMessage('研究倫理および名簿確認のため、本名（母国語・英語）の入力が必須です。')
+    // 本名が不要な募集では、本名を送らない
+    const cleanNative = needsRealName ? realNameNative.trim() : ''
+    const cleanEnglish = needsRealName ? realNameEnglish.trim() : ''
+    const bookingName = needsRealName ? cleanNative : displayName.trim()
+    if (!isNameReady) {
+      setErrorMessage(
+        needsRealName ? '本名（母国語・英語）を入力してください。' : '表示名を入力してください。'
+      )
       return
     }
 
@@ -609,7 +627,7 @@ export function ExperimentDialog({
     let nextCalendarUrl: string | null = null
 
     try {
-      if (!hasExistingRealName) {
+      if (needsRealName && !hasExistingRealName) {
         try {
           await supabase
             .from('user_profiles')
@@ -649,9 +667,14 @@ export function ExperimentDialog({
           .from('applications')
           .update({
             status: '回答完了',
-            applicant_name: cleanNative,
-            applicant_name_native: cleanNative,
-            applicant_name_english: cleanEnglish,
+            // 本名が不要な募集では、予約したときの表示名のままにする
+            ...(needsRealName
+              ? {
+                  applicant_name: cleanNative,
+                  applicant_name_native: cleanNative,
+                  applicant_name_english: cleanEnglish,
+                }
+              : {}),
           })
           .eq('id', existingOnlineApp.id)
 
@@ -664,7 +687,7 @@ export function ExperimentDialog({
           experiment_id: experiment.id,
           experiment_title: experiment.title,
           applicant_email: user.email,
-          applicant_name: cleanNative,
+          applicant_name: bookingName,
           applicant_name_native: cleanNative,
           applicant_name_english: cleanEnglish,
           slot_id: isOnline ? 'online_survey' : selectedSlotId,
@@ -1666,7 +1689,27 @@ export function ExperimentDialog({
               )
             )}
 
-            {/* 本名確認 */}
+            {/* 本名確認（不要な募集では表示名） */}
+            {!needsRealName ? (
+              !isCompletingReserved && (
+                <div className="space-y-2 p-4 rounded-xl border bg-card/60">
+                  <Label htmlFor="booking-display-name" className="text-xs font-bold text-foreground">
+                    表示名（名簿に載る名前）
+                  </Label>
+                  <Input
+                    id="booking-display-name"
+                    value={displayName}
+                    maxLength={MAX_DISPLAY_NAME}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="例: ニックネーム"
+                    className="text-xs"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    この募集では本名は不要です。表示名とメールアドレスが募集者に伝わります。
+                  </p>
+                </div>
+              )
+            ) : (
             <div className="space-y-3 p-4 rounded-xl border bg-card/60">
               <div className="flex items-center justify-between border-b pb-2">
                 <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
@@ -1681,7 +1724,9 @@ export function ExperimentDialog({
               <p className="text-[11px] text-muted-foreground leading-relaxed flex items-start gap-1.5">
                 <Lock className="size-3.5 shrink-0 mt-0.5 text-muted-foreground" />
                 <span>
-                  本名は研究室・実験主催者の出席名簿確認にのみ使用され、一般に公開されることはありません。
+                  本名は募集者の名簿にだけ表示され、一般に公開されることはありません。
+                  <br />
+                  必要な理由: {(experiment as any).real_name_reason || DEFAULT_REAL_NAME_REASON}
                 </span>
               </p>
 
@@ -1728,6 +1773,7 @@ export function ExperimentDialog({
                 </div>
               )}
             </div>
+            )}
 
             {errorMessage && (
               <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-xs flex items-center gap-2">
@@ -1760,8 +1806,7 @@ export function ExperimentDialog({
                     isOnlineSubmitDisabled ||
                     isProfileMismatched ||
                     !isAllConditionsSatisfied ||
-                    !realNameNative.trim() ||
-                    !realNameEnglish.trim() ||
+                    !isNameReady ||
                     (!isOnline && Boolean(experiment.slots?.length) && !selectedSlotId)
                   }
                   onClick={handleApply}

@@ -80,6 +80,7 @@ import {
   normalizeCompletionCode,
 } from '@/lib/completion-code'
 import { useAuth } from '@/lib/auth-context'
+import { DEFAULT_REAL_NAME_REASON, MAX_REAL_NAME_REASON, requiresRealName } from '@/lib/real-name'
 import { buildSlotTime, isSlotStarted, splitSlotTime } from '@/lib/slot-time'
 import { AnalogTimePicker } from '@/components/labomate/analog-time-picker'
 import { SegmentedDatePicker } from '@/components/labomate/segmented-date-picker'
@@ -183,6 +184,8 @@ export function CreateExperimentDialog({
 
   const [allowMultipleSlots, setAllowMultipleSlots] = useState<boolean>(false)
   const [requiresKeioBadge, setRequiresKeioBadge] = useState<boolean>(true)
+  const [realNameChoice, setRealNameChoice] = useState('')
+  const [realNameReason, setRealNameReason] = useState('')
 
   const [isQualificationsExpanded, setIsQualificationsExpanded] = useState(false)
 
@@ -319,6 +322,8 @@ export function CreateExperimentDialog({
     if (draft.hasClosingDate) setOnlineClosingDate(draft.onlineClosingDate)
     setAllowMultipleSlots(draft.allowMultipleSlots)
     setRequiresKeioBadge(draft.requiresKeioBadge)
+    setRealNameChoice(draft.realNameChoice)
+    setRealNameReason(draft.realNameReason)
     setFilterPriorKnowledge(draft.filterPriorKnowledge)
     setFilterSameLab(draft.filterSameLab)
     setRequiredDominantHand(draft.requiredDominantHand)
@@ -451,6 +456,9 @@ export function CreateExperimentDialog({
           : true
       )
 
+      setRealNameChoice(requiresRealName(initialData) ? 'yes' : 'no')
+      setRealNameReason(initialData.real_name_reason || '')
+
       setFilterPriorKnowledge(Boolean(initialData.filter_prior_knowledge ?? false))
       setFilterSameLab(Boolean(initialData.filter_same_lab ?? false))
       setRequiredDominantHand(initialData.required_dominant_hand || 'any')
@@ -542,6 +550,8 @@ export function CreateExperimentDialog({
     onlineClosingDate,
     allowMultipleSlots,
     requiresKeioBadge,
+    realNameChoice,
+    realNameReason,
     filterPriorKnowledge,
     filterSameLab,
     requiredDominantHand,
@@ -553,6 +563,11 @@ export function CreateExperimentDialog({
     isTotalManuallyEdited,
   }
   const draftJson = JSON.stringify(currentDraft)
+
+  // 選んでいなければ、単発のオンライン回答は「不要」、それ以外は「必要」
+  const needsRealName = realNameChoice
+    ? realNameChoice === 'yes'
+    : !(mode === 'online' && !isLongTerm)
 
   // 単発のオンライン回答だけが対象。以前からあるコードなしの募集は、編集時は任意のまま
   const usesCompletionCode = mode === 'online' && !isLongTerm
@@ -1028,6 +1043,8 @@ export function CreateExperimentDialog({
         spots_total: totalSpots,
         allow_multiple_slots: allowMultipleSlots,
         requires_keio_badge: requiresKeioBadge,
+        requires_real_name: needsRealName,
+        real_name_reason: needsRealName ? realNameReason.trim() || DEFAULT_REAL_NAME_REASON : null,
         is_private: isPrivate,
         is_long_term: isLongTerm,
         duration_span: isLongTerm ? durationSpan.trim() || null : null,
@@ -1966,6 +1983,57 @@ export function CreateExperimentDialog({
                   >
                     {requiresKeioBadge ? '慶應限定: ON' : '全ユーザー許可'}
                   </button>
+                </div>
+
+                {/* 本名を集めるか */}
+                <div className="p-4 rounded-xl border bg-card space-y-2.5 text-xs">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <p className="font-bold text-foreground">参加者の本名</p>
+                      <p className="text-[11px] text-muted-foreground leading-snug">
+                        {needsRealName
+                          ? '漢字などとローマ字の本名を入力してもらいます。'
+                          : '本名は集めず、参加者が入力した表示名を名簿に載せます。メールアドレスは表示されます。'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      {(['yes', 'no'] as const).map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={needsRealName === (value === 'yes')}
+                          onClick={() => setRealNameChoice(value)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                            needsRealName === (value === 'yes')
+                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                              : 'bg-muted/60 text-muted-foreground border-border hover:bg-muted'
+                          }`}
+                        >
+                          {value === 'yes' ? '必要' : '不要'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {needsRealName && (
+                    <div className="space-y-1">
+                      <label htmlFor="real-name-reason" className="text-[11px] text-muted-foreground">
+                        本名が必要な理由（参加者に表示します）
+                      </label>
+                      <Input
+                        id="real-name-reason"
+                        value={realNameReason}
+                        maxLength={MAX_REAL_NAME_REASON}
+                        placeholder={DEFAULT_REAL_NAME_REASON}
+                        onChange={(e) => setRealNameReason(e.target.value)}
+                        className="text-xs"
+                      />
+                    </div>
+                  )}
+                  {needsRealName && isEditing && !requiresRealName(initialData) && (
+                    <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                      すでに予約している人の本名は集まりません。必要な場合は直接確認してください。
+                    </p>
+                  )}
                 </div>
 
                 {/* 参加資格・倫理チェックボックス設定（アコーディオン式） */}

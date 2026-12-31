@@ -1,5 +1,6 @@
 'use client'
 
+import { requiresRealName } from '@/lib/real-name'
 import { MyBookingsDialog, type BookingModalType } from '@/components/labomate/my-bookings-dialog'
 import { useLanguage } from '@/lib/language-context'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -200,6 +201,8 @@ function toExperiment(item: any, bookingCounts: BookingCount[]): Experiment {
     allow_multiple_slots: Boolean(item.allow_multiple_slots),
     requires_keio_badge: Boolean(item.requires_keio_badge),
     requiresKeioBadge: Boolean(item.requires_keio_badge),
+    requires_real_name: requiresRealName(item),
+    real_name_reason: item.real_name_reason || '',
     isPrivate: Boolean(item.is_private),
     is_private: Boolean(item.is_private),
     isLongTerm: isLongTerm,

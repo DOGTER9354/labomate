@@ -945,7 +945,7 @@ export default function ProfilePage() {
                     <span>実験参加名義 & アカウント情報</span>
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    本名は実験の主催者（研究室・教授）の名簿にのみ出席・謝礼受領確認用として共有されます。
+                    本名は、本名が必要な募集を予約したときだけ、募集者の名簿に共有されます。
                   </p>
                 </div>
                 {!user ? (
@@ -983,7 +983,6 @@ export default function ProfilePage() {
                 <div className="space-y-1.5">
                   <label className="text-foreground font-bold flex items-center gap-1.5">
                     <span>本名（母国語表記・漢字等）</span>
-                    <Badge variant="outline" className="text-[9px] px-1 py-0 text-rose-500 border-rose-500/30">必須</Badge>
                   </label>
                   <Input
                     readOnly={!isEditing}
@@ -997,7 +996,6 @@ export default function ProfilePage() {
                 <div className="space-y-1.5">
                   <label className="text-foreground font-bold flex items-center gap-1.5">
                     <span>本名（英語・ローマ字表記）</span>
-                    <Badge variant="outline" className="text-[9px] px-1 py-0 text-rose-500 border-rose-500/30">必須</Badge>
                   </label>
                   <Input
                     readOnly={!isEditing}
