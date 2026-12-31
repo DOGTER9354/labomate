@@ -1,5 +1,6 @@
 'use client'
 
+import { BackLink } from '@/components/labomate/back-link'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -11,7 +12,6 @@ import {
   ArrowRight,
   ClipboardList,
   Loader2,
-  ArrowLeft,
   Trash2,
   AlertTriangle,
   LogIn,
@@ -290,13 +290,7 @@ export default function ManagePage() {
       {/* 画面トップバー */}
       <div className="border-b bg-card/40 backdrop-blur px-4 py-3 sm:px-8 sticky top-0 z-30">
         <div className="mx-auto max-w-5xl flex items-center justify-between">
-          <Link
-            href="/"
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium"
-          >
-            <ArrowLeft className="size-4" />
-            <span>{isJa ? '探す（トップ）に戻る' : 'Back to Explore'}</span>
-          </Link>
+          <BackLink className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium" />
 
           <Button
             size="sm"

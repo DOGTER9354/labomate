@@ -1,10 +1,10 @@
 'use client'
 
+import { BackLink } from '@/components/labomate/back-link'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  ArrowLeft,
   Compass,
   Coins,
   ShieldCheck,
@@ -614,13 +614,7 @@ export default function ProfilePage() {
       {/* 画面トップバー */}
       <div className="border-b bg-card/40 backdrop-blur px-4 py-3 sm:px-8 sticky top-0 z-30">
         <div className="mx-auto max-w-4xl flex items-center justify-between">
-          <Link
-            href="/"
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium"
-          >
-            <ArrowLeft className="size-4" />
-            <span>{isJa ? 'ダッシュボードに戻る' : 'Back to Dashboard'}</span>
-          </Link>
+          <BackLink className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium" />
 
           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border bg-amber-500/10 border-amber-500/30 text-amber-500 font-bold text-xs">
             <Coins className="size-3.5" />
@@ -1286,7 +1280,7 @@ export default function ProfilePage() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => (window.location.href = '/shop')}
+                onClick={() => router.push('/shop')}
                 className="h-8 text-xs font-bold gap-1 self-start sm:self-auto"
               >
                 <Sparkles className="size-3.5 text-amber-500" />

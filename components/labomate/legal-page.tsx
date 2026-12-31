@@ -1,5 +1,5 @@
+import { BackLink } from '@/components/labomate/back-link'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
 
 export const SUPPORT_EMAIL = 'colabo.support@gmail.com'
 
@@ -22,13 +22,7 @@ export function LegalPage({
   return (
     <div className="min-h-dvh bg-background text-foreground pb-24">
       <main className="mx-auto max-w-2xl px-4 py-6 sm:px-8 space-y-6">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          <span>ホームに戻る</span>
-        </Link>
+        <BackLink className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground" />
         <header className="space-y-2">
           <h1 className="text-xl font-bold">{title}</h1>
           <p className="text-xs text-muted-foreground">制定日：2026年12月24日　改定日：2026年12月31日　CoLabo 運営チーム</p>

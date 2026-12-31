@@ -1,9 +1,9 @@
 'use client'
 
+import { BackLink } from '@/components/labomate/back-link'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { UnverifiedOwnerBadge } from '@/components/labomate/experiment-badges'
 import { PublicProfileCard } from '@/components/labomate/public-profile-view'
@@ -115,13 +115,7 @@ export default function PublicProfilePage() {
     <div className="min-h-dvh bg-background text-foreground pb-24">
       <div className="border-b bg-card/40 backdrop-blur px-4 py-3 sm:px-8 sticky top-0 z-30">
         <div className="mx-auto max-w-3xl">
-          <Link
-            href="/"
-            className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium"
-          >
-            <ArrowLeft className="size-4" />
-            <span>探す画面に戻る</span>
-          </Link>
+          <BackLink className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium" />
         </div>
       </div>
 
