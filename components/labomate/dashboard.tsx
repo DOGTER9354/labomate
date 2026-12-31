@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchOwnerBadges } from '@/lib/owner-badges'
 import { requiresRealName } from '@/lib/real-name'
 import { MyBookingsDialog, type BookingModalType } from '@/components/labomate/my-bookings-dialog'
 import { useLanguage } from '@/lib/language-context'
@@ -170,7 +171,6 @@ function toExperiment(item: any, bookingCounts: BookingCount[]): Experiment {
     id: item.id,
     createdBy: item.created_by || undefined,
     created_at: item.created_at || undefined,
-    ownerUnverified: Boolean(item.created_by) && item.owner_verified === false,
     title: item.title || '無題の実験',
     category: categories[0],
     categories,
@@ -444,7 +444,12 @@ export function Dashboard() {
       }
 
       // 取り下げた募集は、本人や参加者には DB から読めるので、一覧からはここで外す
-      const next: Experiment[] = rows.filter((item: any) => !item.withdrawn_at).map((item: any) => toExperiment(item, bookingCounts))
+      const visibleRows = rows.filter((item: any) => !item.withdrawn_at)
+      const badges = await fetchOwnerBadges(visibleRows.map((item: any) => String(item.id)))
+      const next: Experiment[] = visibleRows.map((item: any) => ({
+        ...toExperiment(item, bookingCounts),
+        ownerInstitution: badges.get(String(item.id)),
+      }))
       setExperiments(next)
       setLoadError(false)
       return next

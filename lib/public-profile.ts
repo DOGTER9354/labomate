@@ -15,6 +15,7 @@ export const PUBLIC_ITEMS = [
   ['showLab', '研究室・所属'],
   ['showInterests', '興味分野'],
   ['showPostings', 'プロフィールに募集の一覧を載せる（限定公開は載りません）'],
+  ['showBadge', '認証バッジをプロフィールに表示する（募集には常に表示されます）'],
 ] as const
 
 export interface PublicProfile {
@@ -28,6 +29,9 @@ export interface PublicProfile {
   showLab: boolean
   showInterests: boolean
   showPostings: boolean
+  showBadge: boolean
+  /** 認証先の大学名。get_profile で読んだときだけ入る */
+  institution: string | null
 }
 
 export const EMPTY_PUBLIC_PROFILE: PublicProfile = {
@@ -41,6 +45,8 @@ export const EMPTY_PUBLIC_PROFILE: PublicProfile = {
   showLab: true,
   showInterests: true,
   showPostings: true,
+  showBadge: true,
+  institution: null,
 }
 
 /** 本人の行（編集用）。行がなければ null。他の人の表示には fetchVisibleProfile を使う */
@@ -48,7 +54,7 @@ export async function fetchPublicProfile(userId: string): Promise<PublicProfile 
   const { data, error } = await supabase
     .from('public_profiles')
     .select(
-      'display_name, bio, lab_name, interests, avatar_path, is_public, show_bio, show_lab, show_interests, show_postings'
+      'display_name, bio, lab_name, interests, avatar_path, is_public, show_bio, show_lab, show_interests, show_postings, show_badge'
     )
     .eq('id', userId)
     .maybeSingle()
@@ -79,6 +85,8 @@ function toProfile(userId: string, data: any): PublicProfile {
     showLab: data.show_lab !== false,
     showInterests: data.show_interests !== false,
     showPostings: data.show_postings !== false,
+    showBadge: data.show_badge !== false,
+    institution: data.institution || null,
   }
 }
 
@@ -96,6 +104,7 @@ export async function savePublicProfile(userId: string, profile: PublicProfile):
     show_lab: profile.showLab,
     show_interests: profile.showInterests,
     show_postings: profile.showPostings,
+    show_badge: profile.showBadge,
     updated_at: new Date().toISOString(),
   })
   if (error) throw error
@@ -134,7 +143,7 @@ async function setUpProfile(userId: string): Promise<PublicProfile> {
     isPublic: true,
     // 非公開にしていた人の入力は、本人がオンにするまで見せない
     ...(current && !current.isPublic
-      ? { showBio: false, showLab: false, showInterests: false }
+      ? { showBio: false, showLab: false, showInterests: false, showBadge: false }
       : {}),
   }
   await savePublicProfile(userId, next)

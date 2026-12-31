@@ -69,8 +69,8 @@ export interface Experiment {
   id: string
   /** 募集を作ったユーザーのID */
   createdBy?: string
-  /** 投稿者が大学認証をしていない（DB が付ける experiments.owner_verified） */
-  ownerUnverified?: boolean
+  /** 投稿者の認証先（大学認証をしていなければ未設定） */
+  ownerInstitution?: string
   title: string
   /** 代表カテゴリ（categories の1つ目） */
   category: ExperimentCategory

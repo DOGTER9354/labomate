@@ -1322,7 +1322,7 @@ export function CreateExperimentDialog({
                     今日の投稿：{postQuota.used}件 ／ あと{postsLeft}件投稿できます
                   </p>
                   <p className="text-muted-foreground">
-                    大学メール認証がまだのため、募集に「大学未認証」と表示され、投稿は1日{postQuota.limit}件までです（0時にリセット）。
+                    大学メール認証がまだのため、募集に認証バッジが付きません。投稿は1日{postQuota.limit}件までです（0時にリセット）。
                     <Link href="/profile" className="ml-1 text-primary underline">
                       マイページで認証する
                     </Link>

@@ -1,5 +1,6 @@
 'use client'
 
+import { VerifiedBadge } from '@/components/labomate/verified-badge'
 import { User } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { experimentImageUrl } from '@/lib/experiment-images'
@@ -29,6 +30,9 @@ export function PublicProfileCard({ profile }: { profile: PublicProfile }) {
           <p className="text-base font-bold text-foreground break-words">
             {profile.displayName || '（表示名なし）'}
           </p>
+          {profile.showBadge && profile.institution && (
+            <VerifiedBadge institution={profile.institution} />
+          )}
           {profile.labName && (
             <p className="text-xs text-muted-foreground break-words">{profile.labName}（自己申告）</p>
           )}

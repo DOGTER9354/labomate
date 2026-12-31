@@ -17,6 +17,7 @@ import {
   MAX_LAB_NAME,
   PUBLIC_ITEMS,
   ensurePublicProfile,
+  fetchVisibleProfile,
   savePublicProfile,
   type PublicProfile,
 } from '@/lib/public-profile'
@@ -39,6 +40,11 @@ export function PublicProfileEditor({
     let cancelled = false
     setState('loading')
     ensurePublicProfile(userId)
+      .then(async (own) => {
+        // プレビューに出す認証先は、表示用の関数から読む
+        const visible = await fetchVisibleProfile(userId).catch(() => null)
+        return { ...own, institution: visible?.institution ?? null }
+      })
       .then((row) => {
         if (cancelled) return
         const next = row

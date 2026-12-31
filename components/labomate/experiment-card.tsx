@@ -1,5 +1,6 @@
 'use client'
 
+import { VerifiedBadge } from '@/components/labomate/verified-badge'
 import { useState, useEffect } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react'
 import { Experiment, formatYen, resolveCategories } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
-import { CategoryBadge, UnverifiedOwnerBadge } from '@/components/labomate/experiment-badges'
+import { CategoryBadge } from '@/components/labomate/experiment-badges'
 import { useLanguage } from '@/lib/language-context'
 
 export type ParticipationStatus = 'none' | 'applied' | 'completed'
@@ -189,7 +190,9 @@ export function ExperimentCard({
               <CategoryBadge key={c} category={c} />
             ))}
 
-            {experiment.ownerUnverified && <UnverifiedOwnerBadge />}
+            {experiment.ownerInstitution && (
+              <VerifiedBadge institution={experiment.ownerInstitution} />
+            )}
 
             {isLongTerm && (
               <Badge
