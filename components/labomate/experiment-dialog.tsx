@@ -63,6 +63,7 @@ import { buildCalendarEvents } from '@/components/labomate/participant-calendar'
 import { useAuth } from '@/lib/auth-context'
 import { loginHref } from '@/lib/login-return'
 import { isKeioEmail } from '@/lib/academic-auth'
+import { notifyOwnerOfBooking } from '@/lib/notify-participants'
 
 interface ExperimentDialogProps {
   experiment: Experiment | null
@@ -686,6 +687,9 @@ export function ExperimentDialog({
           }
           throw applyError
         }
+
+        // 単発のオンライン回答は件数が多いので、募集者には知らせない
+        if (!isOnline || isLongTerm) void notifyOwnerOfBooking(String(experiment.id))
 
         // 対面は予約した日時、オンラインは回答締切を予定にする（継続実験・期限なしは対象外）
         if (!isLongTerm) {

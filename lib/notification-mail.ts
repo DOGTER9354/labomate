@@ -1,4 +1,4 @@
-// 参加者へのお知らせメールの文面（サーバー専用）
+// 予約に関するお知らせメールの文面（サーバー専用）
 import { escapeHtml, type Mail } from '@/lib/mail'
 import { SITE_URL } from '@/lib/site'
 
@@ -6,6 +6,9 @@ export type NotifyKind = 'time_changed' | 'withdrawn' | 'cancelled'
 
 /** お知らせは1日70通まで。Resend の無料枠（1日100通）のうち、残りは認証コード用 */
 export const NOTIFY_DAILY_CAP = 70
+
+/** 予約の受付は、合計が50通になるまで。残りは時間変更や中止の連絡に使う */
+export const BOOKING_DAILY_CAP = 50
 
 /** 変更前の日時はブラウザから受け取るので、枠の形のものだけ本文に入れる */
 export const SLOT_TIME_PATTERN = /^\d{1,2}\/\d{1,2} \([日月火水木金土]\) \d{1,2}:\d{2}-\d{1,2}:\d{2}$/
@@ -59,4 +62,25 @@ export function buildNotificationMail(kind: NotifyKind, c: Content): Mail {
 </div>`
 
   return { subject: `【CoLabo】${subject}: ${title}`, text, html }
+}
+
+/** 募集者に送る、予約が入ったお知らせ */
+export function buildBookingMail(c: { title: string; name: string; slots: (string | null)[] }): Mail {
+  const title = oneLine(c.title || '')
+  const lead = 'あなたの募集に予約が入りました。'
+  const lines = [`募集: ${title}`, `参加者: ${oneLine(c.name).slice(0, 50)}`]
+  for (const time of c.slots) {
+    if (time && /\d{1,2}\/\d{1,2}/.test(time)) lines.push(`日時: ${oneLine(time)}`)
+  }
+  const notes = [
+    `参加者の確認: ${SITE_URL}/manage`,
+    'このメールは送信専用です。返信はできません。',
+  ]
+  const text = [lead, '', ...lines, '', ...notes].join('\n') + '\n'
+  const html = `<div style="font-family: sans-serif; font-size: 14px; line-height: 1.7; color: #111;">
+  <p>${escapeHtml(lead)}</p>
+  <p style="padding: 12px 16px; background: #f4f4f5; border-radius: 8px;">${lines.map(escapeHtml).join('<br />')}</p>
+  <p style="color: #666; font-size: 12px;">${notes.map(escapeHtml).join('<br />')}</p>
+</div>`
+  return { subject: `【CoLabo】予約が入りました: ${title}`, text, html }
 }

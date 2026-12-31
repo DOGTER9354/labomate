@@ -39,3 +39,21 @@ export async function notifyParticipants(input: {
     return fallback
   }
 }
+
+/** 予約したことを募集者に知らせる。失敗しても予約には影響させないので、結果は待たない */
+export async function notifyOwnerOfBooking(experimentId: string): Promise<void> {
+  try {
+    const { data } = await supabase.auth.getSession()
+    await fetch('/api/applications/notify-owner', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${data.session?.access_token ?? ''}`,
+      },
+      body: JSON.stringify({ experimentId }),
+      keepalive: true,
+    })
+  } catch (error) {
+    console.error('Notify owner error:', error)
+  }
+}
