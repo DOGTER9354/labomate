@@ -21,7 +21,14 @@ export function ProfileAvatar({ path, className = 'size-14' }: { path: string | 
 }
 
 /** 他の人から見えるプロフィール。公開ページと編集画面のプレビューで同じものを使う */
-export function PublicProfileCard({ profile }: { profile: PublicProfile }) {
+export function PublicProfileCard({
+  profile,
+  underName,
+}: {
+  profile: PublicProfile
+  /** 表示名の下に足すもの（マイページのフォロー数） */
+  underName?: React.ReactNode
+}) {
   return (
     <div className="rounded-2xl border bg-card p-5 space-y-3">
       <div className="flex items-center gap-3">
@@ -36,6 +43,7 @@ export function PublicProfileCard({ profile }: { profile: PublicProfile }) {
           {profile.labName && (
             <p className="text-xs text-muted-foreground break-words">{profile.labName}（自己申告）</p>
           )}
+          {underName && <div className="mt-1">{underName}</div>}
         </div>
       </div>
       {profile.bio && (

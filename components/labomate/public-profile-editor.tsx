@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { PublicProfileCard, ProfileAvatar } from '@/components/labomate/public-profile-view'
 import { ProfilePostings } from '@/components/labomate/profile-postings'
 import { PrivateNotice } from '@/components/labomate/private-notice'
+import { FollowStats } from '@/components/labomate/follow-lists'
 import { removeUnusedImages, uploadExperimentImage } from '@/lib/experiment-images'
 import {
   AVATAR_MAX_EDGE,
@@ -188,7 +189,10 @@ export function PublicProfileEditor({
           </div>
         </div>
         {messageLine}
-        <PublicProfileCard profile={{ ...saved, showBadge: true }} />
+        <PublicProfileCard
+          profile={{ ...saved, showBadge: true }}
+          underName={<FollowStats userId={userId} />}
+        />
         {!saved.isPrivate && (
           <p className="text-xs text-muted-foreground">
             非公開にする場合は、「設定」タブの「プライバシー設定」で変えられます。
