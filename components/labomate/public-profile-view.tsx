@@ -30,9 +30,20 @@ export function PublicProfileCard({
   underName?: React.ReactNode
 }) {
   return (
-    <div className="rounded-2xl border bg-card p-5 space-y-3">
-      <div className="flex items-center gap-3">
-        <ProfileAvatar path={profile.avatarPath} />
+    <div className="overflow-hidden rounded-2xl border bg-card">
+      {profile.headerPath && (
+        <img
+          src={experimentImageUrl(profile.headerPath)}
+          alt=""
+          className="aspect-[3/1] w-full object-cover"
+        />
+      )}
+      <div className="p-5 space-y-3">
+      <div className={`flex gap-3 ${profile.headerPath ? 'items-start' : 'items-center'}`}>
+        {/* 画像があるときは、アイコンを下端に重ねる */}
+        <span className={profile.headerPath ? 'relative -mt-10 rounded-full bg-card' : ''}>
+          <ProfileAvatar path={profile.avatarPath} />
+        </span>
         <div className="min-w-0">
           <p className="text-base font-bold text-foreground break-words">
             {profile.displayName || '（表示名なし）'}
@@ -58,6 +69,7 @@ export function PublicProfileCard({
           ))}
         </div>
       )}
+      </div>
     </div>
   )
 }

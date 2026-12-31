@@ -9,10 +9,11 @@ import { PublicProfileCard, ProfileAvatar } from '@/components/labomate/public-p
 import { ProfilePostings } from '@/components/labomate/profile-postings'
 import { PrivateNotice } from '@/components/labomate/private-notice'
 import { FollowStats } from '@/components/labomate/follow-lists'
-import { removeUnusedImages, uploadExperimentImage } from '@/lib/experiment-images'
+import { experimentImageUrl, removeUnusedImages, uploadExperimentImage } from '@/lib/experiment-images'
 import {
   AVATAR_MAX_EDGE,
   EMPTY_PUBLIC_PROFILE,
+  HEADER_MAX_EDGE,
   MAX_BIO,
   MAX_DISPLAY_NAME,
   MAX_INTERESTS,
@@ -79,25 +80,36 @@ export function PublicProfileEditor({
     setInterestInput('')
   }
 
-  const handleAvatar = async (file: File | undefined) => {
+  const handleImage = async (key: 'avatarPath' | 'headerPath', file: File | undefined) => {
     if (!file) return
     setBusy(true)
     setMessage(null)
     try {
-      const path = await uploadExperimentImage(userId, file, {
-        maxEdge: AVATAR_MAX_EDGE,
-        prefix: 'avatar-',
-      })
+      const path = await uploadExperimentImage(
+        userId,
+        file,
+        key === 'avatarPath'
+          ? { maxEdge: AVATAR_MAX_EDGE, prefix: 'avatar-' }
+          : { maxEdge: HEADER_MAX_EDGE, prefix: 'header-' }
+      )
       // 保存前に選び直したときの画像は残さない
-      if (form.avatarPath && form.avatarPath !== saved.avatarPath) {
-        void removeUnusedImages(userId, [form.avatarPath])
-      }
-      update({ avatarPath: path })
+      const previous = form[key]
+      if (previous && previous !== saved[key]) void removeUnusedImages(userId, [previous])
+      update({ [key]: path })
     } catch (e: any) {
       setMessage({ ok: false, text: e.message || '画像をアップロードできませんでした。' })
     } finally {
       setBusy(false)
     }
+  }
+
+  /** from にあって to で使わなくなった画像を消す */
+  const removeReplacedImages = (from: PublicProfile, to: PublicProfile) => {
+    const paths = (['avatarPath', 'headerPath'] as const).flatMap((key) => {
+      const path = from[key]
+      return path && path !== to[key] ? [path] : []
+    })
+    if (paths.length > 0) void removeUnusedImages(userId, paths)
   }
 
   const startEdit = () => {
@@ -109,9 +121,7 @@ export function PublicProfileEditor({
 
   const cancelEdit = () => {
     // 保存しなかった画像は残さない
-    if (form.avatarPath && form.avatarPath !== saved.avatarPath) {
-      void removeUnusedImages(userId, [form.avatarPath])
-    }
+    removeReplacedImages(form, saved)
     setForm(saved)
     setInterestInput('')
     setMessage(null)
@@ -133,9 +143,7 @@ export function PublicProfileEditor({
     setMessage(null)
     try {
       await savePublicProfile(userId, draft)
-      if (saved.avatarPath && saved.avatarPath !== form.avatarPath) {
-        void removeUnusedImages(userId, [saved.avatarPath])
-      }
+      removeReplacedImages(saved, draft)
       const next = { ...draft, isPublic: true }
       setSaved(next)
       setForm(next)
@@ -212,6 +220,41 @@ export function PublicProfileEditor({
         </p>
       </div>
 
+      <div className="space-y-2">
+        <span className="font-medium text-muted-foreground">ヘッダー画像（任意）</span>
+        {form.headerPath && (
+          <img
+            src={experimentImageUrl(form.headerPath)}
+            alt=""
+            className="aspect-[3/1] w-full rounded-lg object-cover"
+          />
+        )}
+        <div className="flex items-center gap-3">
+          <label className="cursor-pointer rounded-lg border px-3 py-1.5 font-bold hover:bg-muted">
+            画像を選ぶ
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              disabled={busy}
+              onChange={(e) => {
+                void handleImage('headerPath', e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+          </label>
+          {form.headerPath && (
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => update({ headerPath: null })}
+            >
+              画像を外す
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="flex items-center gap-3">
         <ProfileAvatar path={form.avatarPath} />
         <label className="cursor-pointer rounded-lg border px-3 py-1.5 font-bold hover:bg-muted">
@@ -222,7 +265,7 @@ export function PublicProfileEditor({
             className="sr-only"
             disabled={busy}
             onChange={(e) => {
-              void handleAvatar(e.target.files?.[0])
+              void handleImage('avatarPath', e.target.files?.[0])
               e.target.value = ''
             }}
           />

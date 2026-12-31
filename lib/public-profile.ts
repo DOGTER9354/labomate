@@ -8,6 +8,7 @@ export const MAX_LAB_NAME = 60
 export const MAX_INTERESTS = 5
 export const MAX_INTEREST_LENGTH = 20
 export const AVATAR_MAX_EDGE = 400
+export const HEADER_MAX_EDGE = 1600
 
 export interface PublicProfile {
   displayName: string
@@ -15,6 +16,7 @@ export interface PublicProfile {
   labName: string
   interests: string[]
   avatarPath: string | null
+  headerPath: string | null
   isPublic: boolean
   /** 募集一覧とバッジを出すか（非公開なら出さない） */
   showPostings: boolean
@@ -31,6 +33,7 @@ export const EMPTY_PUBLIC_PROFILE: PublicProfile = {
   labName: '',
   interests: [],
   avatarPath: null,
+  headerPath: null,
   isPublic: false,
   showPostings: true,
   showBadge: true,
@@ -43,7 +46,7 @@ export async function fetchPublicProfile(userId: string): Promise<PublicProfile 
   const { data, error } = await supabase
     .from('public_profiles')
     .select(
-      'display_name, bio, lab_name, interests, avatar_path, is_public, show_postings, show_badge, is_private'
+      'display_name, bio, lab_name, interests, avatar_path, header_path, is_public, show_postings, show_badge, is_private'
     )
     .eq('id', userId)
     .maybeSingle()
@@ -59,16 +62,16 @@ export async function fetchVisibleProfile(userId: string): Promise<PublicProfile
 }
 
 function toProfile(userId: string, data: any): PublicProfile {
+  // 自分のフォルダの画像だけを表示する
+  const ownPath = (path: unknown) =>
+    typeof path === 'string' && path.startsWith(`${userId}/`) ? path : null
   return {
     displayName: data.display_name || '',
     bio: data.bio || '',
     labName: data.lab_name || '',
     interests: Array.isArray(data.interests) ? data.interests : [],
-    // 自分のフォルダの画像だけを表示する
-    avatarPath:
-      typeof data.avatar_path === 'string' && data.avatar_path.startsWith(`${userId}/`)
-        ? data.avatar_path
-        : null,
+    avatarPath: ownPath(data.avatar_path),
+    headerPath: ownPath(data.header_path),
     isPublic: Boolean(data.is_public),
     showPostings: data.show_postings !== false,
     showBadge: data.show_badge !== false,
@@ -84,6 +87,7 @@ const contentColumns = (p: PublicProfile) => ({
   lab_name: p.labName.trim(),
   interests: p.interests,
   avatar_path: p.avatarPath,
+  header_path: p.headerPath,
   // 非公開アカウントはないので、保存すると公開になる
   is_public: true,
   updated_at: new Date().toISOString(),
