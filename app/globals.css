@@ -163,3 +163,12 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* iPhone は16px未満の入力欄にフォーカスすると画面を勝手に拡大するので、タッチ端末では下限を16pxにする */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1rem) !important;
+  }
+}

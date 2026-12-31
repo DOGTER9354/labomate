@@ -110,7 +110,7 @@ export default function ShopPage() {
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-foreground">
-                  {isJa ? 'アイテム交換機能は現在準備中です' : 'Item Exchange Currently Paused'}
+                  {isJa ? 'ショップは現在ご利用いただけません' : 'The shop is not available yet'}
                 </span>
                 <Badge variant="secondary" className="text-[10px] bg-primary/20 text-primary border-primary/30 font-bold">
                   準備中
@@ -118,8 +118,8 @@ export default function ShopPage() {
               </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 {isJa
-                  ? 'CoLaboのアップデートに伴い、アイテム交換機能を一時停止しています。所持している Labo Coin（LC）はそのまま安全に引き継がれます。'
-                  : 'Item exchange is temporarily paused for updates. Your earned Labo Coins are safely preserved.'}
+                  ? 'アイテムの交換は、今後実装する予定です。使えるようになるまでお待ちください。'
+                  : 'Item exchange is coming in a future update.'}
               </p>
             </div>
           </div>
@@ -161,8 +161,8 @@ export default function ShopPage() {
             </div>
             <p className="text-xs text-muted-foreground">
               {isJa
-                ? '「Labo Coin」を使って、研究募集の露出を高めるブーストアイテムと交換できる専用ショップです。'
-                : 'Redeem Labo Coins for recruitment boost items.'}
+                ? '「Labo Coin」を使って、研究募集の露出を高めるブーストアイテムと交換できるショップを準備しています。'
+                : 'A shop for recruitment boost items is in the works.'}
             </p>
           </div>
 
@@ -198,7 +198,7 @@ export default function ShopPage() {
         {/* アイテム一覧 */}
         <section className="space-y-3">
           <h2 className="text-sm font-bold text-foreground">
-            {isJa ? '利用可能なブーストアイテム（準備中）' : 'Boost Items (Coming Soon)'}
+            {isJa ? '公開予定のブーストアイテム' : 'Boost Items (Coming Soon)'}
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -233,7 +233,7 @@ export default function ShopPage() {
                 disabled
                 className="w-full text-xs font-bold mt-2 bg-muted text-muted-foreground cursor-not-allowed hover:bg-muted"
               >
-                <span>現在準備中（交換停止中）</span>
+                <span>準備中（まだ使えません）</span>
               </Button>
             </div>
 
@@ -268,7 +268,7 @@ export default function ShopPage() {
                 disabled
                 className="w-full text-xs font-bold mt-2 bg-muted text-muted-foreground cursor-not-allowed hover:bg-muted"
               >
-                <span>現在準備中（交換停止中）</span>
+                <span>準備中（まだ使えません）</span>
               </Button>
             </div>
           </div>

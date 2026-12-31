@@ -1290,7 +1290,7 @@ export default function ProfilePage() {
                 className="h-8 text-xs font-bold gap-1 self-start sm:self-auto"
               >
                 <Sparkles className="size-3.5 text-amber-500" />
-                <span>ショップで使う</span>
+                <span>ショップを見る（準備中）</span>
               </Button>
             </div>
 

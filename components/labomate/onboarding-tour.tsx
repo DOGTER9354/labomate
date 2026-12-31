@@ -43,8 +43,8 @@ const STEPS: TourStep[] = [
     selector: '[data-tour="coins"]',
     title: { ja: 'Labo Coin', en: 'Labo Coins' },
     body: {
-      ja: '参加でたまるコインです。タップするとショップでアイテムと交換できます。',
-      en: 'Coins you earn by participating. Tap to spend them in the shop.',
+      ja: '参加でたまる予定のコインです。ショップでのアイテム交換は準備中で、まだ使えません。',
+      en: 'Coins for participating. The item shop is not available yet.',
     },
   },
   {
