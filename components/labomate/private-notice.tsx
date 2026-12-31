@@ -8,7 +8,7 @@ export function PrivateNotice() {
       <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <p>
         <span className="font-bold">プロフィールは非公開中です。</span>
-        ログインした人に、表示名とアイコンだけが表示されます。
+        他の人には、表示名とアイコンだけが表示されます。
         <Link href="/settings/privacy" className="ml-1 font-bold text-primary underline">
           設定を変える
         </Link>

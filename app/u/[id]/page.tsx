@@ -85,17 +85,7 @@ export default function PublicProfilePage() {
         ) : failed ? (
           <p className="text-xs text-muted-foreground">読み込めませんでした。時間をおいて開き直してください。</p>
         ) : !profile ? (
-          <p className="text-xs text-muted-foreground">
-            このプロフィールは公開されていません。
-            {!user && (
-              <>
-                ログインすると見られる場合があります。
-                <Link href="/login" className="ml-1 font-bold text-primary underline">
-                  ログイン
-                </Link>
-              </>
-            )}
-          </p>
+          <p className="text-xs text-muted-foreground">このプロフィールは公開されていません。</p>
         ) : (
           <>
             {!profile.isPublic && (
@@ -105,6 +95,14 @@ export default function PublicProfilePage() {
             )}
             {ownPrivate && <PrivateNotice />}
             <PublicProfileCard profile={profile} />
+            {profile.loginRequired && (
+              <p className="text-xs text-muted-foreground">
+                ログインすると詳しく見られます。
+                <Link href="/login" className="ml-1 font-bold text-primary underline">
+                  ログイン
+                </Link>
+              </p>
+            )}
             {profile.isPublic && !isOwnPage && <FollowButton key={id} targetId={id} />}
             {isOwnPage && followers?.userId === id && (
               <p className="text-xs text-muted-foreground">

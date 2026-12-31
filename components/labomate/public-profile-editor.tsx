@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Edit3, ExternalLink, X } from 'lucide-react'
+import { Camera, Edit3, ExternalLink, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { PublicProfileCard, ProfileAvatar } from '@/components/labomate/public-profile-view'
+import { PublicProfileCard, ProfileAvatar, ProfileHeaderImage } from '@/components/labomate/public-profile-view'
 import { ProfilePostings } from '@/components/labomate/profile-postings'
 import { PrivateNotice } from '@/components/labomate/private-notice'
 import { FollowStats } from '@/components/labomate/follow-lists'
-import { experimentImageUrl, removeUnusedImages, uploadExperimentImage } from '@/lib/experiment-images'
+import { removeUnusedImages, uploadExperimentImage } from '@/lib/experiment-images'
 import {
   AVATAR_MAX_EDGE,
   EMPTY_PUBLIC_PROFILE,
@@ -210,69 +210,70 @@ export function PublicProfileEditor({ userId }: { userId: string }) {
         <h3 className="text-sm font-bold text-foreground">公開プロフィールを編集</h3>
         <p className="text-muted-foreground">
           本名・メールアドレス・身体情報は公開されません。
-          {!saved.isPrivate && !saved.membersOnly && 'ここに入力した内容は、ログインしていない人にも公開されます。'}
+          {!saved.isPrivate && !saved.membersOnly
+            ? 'ここに入力した内容は、ログインしていない人にも公開されます。'
+            : '表示名とアイコンは、ログインしていない人にも公開されます。'}
         </p>
       </div>
 
-      <div className="space-y-2">
-        <span className="font-medium text-muted-foreground">ヘッダー画像（任意）</span>
-        {form.headerPath && (
-          <img
-            src={experimentImageUrl(form.headerPath)}
-            alt=""
-            className="aspect-[3/1] w-full rounded-lg object-cover"
-          />
-        )}
-        <div className="flex items-center gap-3">
-          <label className="cursor-pointer rounded-lg border px-3 py-1.5 font-bold hover:bg-muted">
-            画像を選ぶ
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              disabled={busy}
-              onChange={(e) => {
-                void handleImage('headerPath', e.target.files?.[0])
-                e.target.value = ''
-              }}
-            />
-          </label>
-          {form.headerPath && (
-            <button
-              type="button"
-              className="text-muted-foreground hover:text-foreground"
-              onClick={() => update({ headerPath: null })}
-            >
-              画像を外す
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <ProfileAvatar path={form.avatarPath} />
-        <label className="cursor-pointer rounded-lg border px-3 py-1.5 font-bold hover:bg-muted">
-          画像を選ぶ
+      {/* 画像とアイコンは、押すと選び直せる */}
+      <div>
+        <label className="group relative block cursor-pointer overflow-hidden rounded-lg focus-within:ring-3 focus-within:ring-ring/50">
+          <ProfileHeaderImage path={form.headerPath} />
+          <span className="absolute inset-0 flex items-center justify-center bg-black/25 group-hover:bg-black/40">
+            <Camera className="size-7 text-white" aria-hidden="true" />
+          </span>
           <input
             type="file"
             accept="image/*"
+            aria-label="ヘッダー画像を選ぶ"
             className="sr-only"
             disabled={busy}
             onChange={(e) => {
-              void handleImage('avatarPath', e.target.files?.[0])
+              void handleImage('headerPath', e.target.files?.[0])
               e.target.value = ''
             }}
           />
         </label>
-        {form.avatarPath && (
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-foreground"
-            onClick={() => update({ avatarPath: null })}
-          >
-            画像を外す
-          </button>
-        )}
+        <div className="flex items-start justify-between gap-3 px-3">
+          <label className="group relative -mt-8 block cursor-pointer rounded-full bg-card focus-within:ring-3 focus-within:ring-ring/50">
+            <ProfileAvatar path={form.avatarPath} className="size-16" />
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/25 group-hover:bg-black/40">
+              <Camera className="size-5 text-white" aria-hidden="true" />
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              aria-label="アイコンを選ぶ"
+              className="sr-only"
+              disabled={busy}
+              onChange={(e) => {
+                void handleImage('avatarPath', e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+          </label>
+          <div className="flex flex-wrap justify-end gap-3 pt-2">
+            {form.headerPath && (
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => update({ headerPath: null })}
+              >
+                ヘッダー画像を外す
+              </button>
+            )}
+            {form.avatarPath && (
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => update({ avatarPath: null })}
+              >
+                アイコンを外す
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       <label className="block space-y-1">

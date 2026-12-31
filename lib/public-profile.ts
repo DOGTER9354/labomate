@@ -25,6 +25,8 @@ export interface PublicProfile {
   isPrivate: boolean
   /** ログインした人だけに見せる（ログインなしには出さない） */
   membersOnly: boolean
+  /** ログインすれば詳しく見られる（get_profile で読んだときだけ入る） */
+  loginRequired: boolean
   /** 認証先の大学名。get_profile で読んだときだけ入る */
   institution: string | null
 }
@@ -41,6 +43,7 @@ export const EMPTY_PUBLIC_PROFILE: PublicProfile = {
   showBadge: true,
   isPrivate: false,
   membersOnly: false,
+  loginRequired: false,
   institution: null,
 }
 
@@ -80,6 +83,7 @@ function toProfile(userId: string, data: any): PublicProfile {
     showBadge: data.show_badge !== false,
     isPrivate: Boolean(data.is_private),
     membersOnly: Boolean(data.members_only),
+    loginRequired: Boolean(data.login_required),
     institution: data.institution || null,
   }
 }

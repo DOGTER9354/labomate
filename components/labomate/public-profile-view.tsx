@@ -20,6 +20,15 @@ export function ProfileAvatar({ path, className = 'size-14' }: { path: string | 
   )
 }
 
+/** ヘッダー画像。設定していなければ既定の色を出す */
+export function ProfileHeaderImage({ path }: { path: string | null }) {
+  return path ? (
+    <img src={experimentImageUrl(path)} alt="" className="aspect-[3/1] w-full object-cover" />
+  ) : (
+    <div className="aspect-[3/1] w-full bg-linear-to-br from-indigo-600 via-indigo-500 to-sky-400" />
+  )
+}
+
 /** 他の人から見えるプロフィール。公開ページと編集画面のプレビューで同じものを使う */
 export function PublicProfileCard({
   profile,
@@ -31,17 +40,11 @@ export function PublicProfileCard({
 }) {
   return (
     <div className="overflow-hidden rounded-2xl border bg-card">
-      {profile.headerPath && (
-        <img
-          src={experimentImageUrl(profile.headerPath)}
-          alt=""
-          className="aspect-[3/1] w-full object-cover"
-        />
-      )}
+      <ProfileHeaderImage path={profile.headerPath} />
       <div className="p-5 space-y-3">
-      <div className={`flex gap-3 ${profile.headerPath ? 'items-start' : 'items-center'}`}>
-        {/* 画像があるときは、アイコンを下端に重ねる */}
-        <span className={profile.headerPath ? 'relative -mt-10 rounded-full bg-card' : ''}>
+      <div className="flex items-start gap-3">
+        {/* アイコンはヘッダー画像の下端に重ねる */}
+        <span className="relative -mt-10 rounded-full bg-card">
           <ProfileAvatar path={profile.avatarPath} />
         </span>
         <div className="min-w-0">

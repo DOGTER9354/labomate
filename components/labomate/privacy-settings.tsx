@@ -11,9 +11,9 @@ import {
 
 const OPTIONS: { value: ProfileVisibility | 'friends'; label: string; description: string }[] = [
   { value: 'public', label: '誰でも', description: 'ログインしていない人にも表示されます。' },
-  { value: 'members', label: 'ログインした人', description: 'CoLabo にログインした人だけに表示されます。' },
+  { value: 'members', label: 'ログインした人', description: 'ログインしていない人には、表示名とアイコンだけが表示されます。' },
   { value: 'friends', label: 'フレンド（準備中）', description: 'フレンド機能ができたら選べるようになります。' },
-  { value: 'private', label: '非公開', description: 'ログインした人に、表示名とアイコンだけが表示されます。' },
+  { value: 'private', label: '非公開', description: 'だれに対しても、表示名とアイコンだけが表示されます。' },
 ]
 
 export function PrivacySettingsCard({ userId }: { userId: string }) {
