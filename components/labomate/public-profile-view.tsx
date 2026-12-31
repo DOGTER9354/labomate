@@ -20,12 +20,14 @@ export function ProfileAvatar({ path, className = 'size-14' }: { path: string | 
   )
 }
 
-/** ヘッダー画像。設定していなければ既定の色を出す */
+/** ヘッダー画像。設定していなければ CoLabo の画像を出す。広い画面では大きくなりすぎないように横長にする */
 export function ProfileHeaderImage({ path }: { path: string | null }) {
-  return path ? (
-    <img src={experimentImageUrl(path)} alt="" className="aspect-[3/1] w-full object-cover" />
-  ) : (
-    <div className="aspect-[3/1] w-full bg-linear-to-br from-indigo-600 via-indigo-500 to-sky-400" />
+  return (
+    <img
+      src={path ? experimentImageUrl(path) : '/colabo-header.jpg'}
+      alt=""
+      className="aspect-[3/1] w-full object-cover sm:aspect-[4/1]"
+    />
   )
 }
 
