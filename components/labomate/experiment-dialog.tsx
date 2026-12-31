@@ -51,7 +51,7 @@ import {
 } from 'lucide-react'
 import { Experiment } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
-import { fetchPublicProfile, fetchVisibleProfile, type PublicProfile } from '@/lib/public-profile'
+import { fetchPublicProfile, fetchVisibleProfile, isDefaultDisplayName, type PublicProfile } from '@/lib/public-profile'
 import { UnverifiedOwnerBadge } from '@/components/labomate/experiment-badges'
 import { ReportExperiment } from '@/components/labomate/report-experiment'
 import { ProfileAvatar } from '@/components/labomate/public-profile-view'
@@ -271,7 +271,9 @@ export function ExperimentDialog({
         setRealNameEnglish(englishName)
         // 公開プロフィールの表示名があれば入れておく
         const publicProfile = await fetchPublicProfile(user.id).catch(() => null)
-        setDisplayName((current) => current || publicProfile?.displayName || '')
+        const publicName = publicProfile?.displayName || ''
+        // 自動で付けた名前だと募集者が誰か分からないので、入れない
+        setDisplayName((current) => current || (isDefaultDisplayName(publicName) ? '' : publicName))
         setUserDominantHand(dominantHand || '設定なし')
         setUserVision(vision || '設定なし')
         setUserGender(gender || '設定なし')

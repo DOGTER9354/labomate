@@ -961,7 +961,7 @@ export default function ProfilePage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="space-y-1.5">
-                  <label className="text-muted-foreground font-medium">表示名（ニックネーム）</label>
+                  <label className="text-muted-foreground font-medium">アカウント名（ほかの利用者には表示されません）</label>
                   <Input
                     readOnly={!isEditing}
                     value={formData.name}

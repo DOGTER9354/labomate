@@ -1,3 +1,4 @@
+import { ProfileSetup } from '@/components/labomate/profile-setup'
 import { BackTracker } from '@/components/labomate/back-link'
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
@@ -82,6 +83,7 @@ export default function RootLayout({
                 <PwaInstallBanner />
                 <BottomNav />
                 <BackTracker />
+                <ProfileSetup />
               </LanguageProvider>
             </AuthProvider>
           </FontSizeProvider>

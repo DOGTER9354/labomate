@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { AuthGuardDialog } from '@/components/labomate/auth-guard-dialog'
 import { useAuth } from '@/lib/auth-context'
 import { follow, isFollowing, unfollow } from '@/lib/follows'
-import { fetchPublicProfile } from '@/lib/public-profile'
 
 export function FollowButton({ targetId }: { targetId: string }) {
   const { user, loading: authLoading } = useAuth()
@@ -15,22 +14,6 @@ export function FollowButton({ targetId }: { targetId: string }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [authGuardOpen, setAuthGuardOpen] = useState(false)
-  // 自分のプロフィールが公開中か（null = 分からない）。相手に名前が出るかを押す前に知らせる
-  const [ownPublic, setOwnPublic] = useState<{ userId: string; value: boolean } | null>(null)
-
-  useEffect(() => {
-    if (!user) return
-    let cancelled = false
-    fetchPublicProfile(user.id)
-      .then((profile) => {
-        if (!cancelled) setOwnPublic({ userId: user.id, value: Boolean(profile?.isPublic) })
-      })
-      .catch((e) => console.warn('Failed to load own public profile:', e))
-    return () => {
-      cancelled = true
-    }
-  }, [user?.id])
-
   useEffect(() => {
     if (authLoading) return
     if (!user) {
@@ -83,11 +66,9 @@ export function FollowButton({ targetId }: { targetId: string }) {
         {following ? <UserCheck className="size-4" /> : <UserPlus className="size-4" />}
         {following ? 'フォロー中' : 'フォローする'}
       </Button>
-      {user && ownPublic?.userId === user.id && (
+      {user && (
         <p className="text-[11px] text-muted-foreground">
-          {ownPublic.value
-            ? 'フォローすると、相手のフォロワー一覧にあなたが表示されます。'
-            : 'あなたのプロフィールは非公開なので、相手に名前は表示されません（公開にすると表示されます）。'}
+          フォローすると、相手のフォロワー一覧にあなたが表示されます。
         </p>
       )}
       {failed && (

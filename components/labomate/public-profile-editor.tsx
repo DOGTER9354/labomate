@@ -15,7 +15,8 @@ import {
   MAX_INTERESTS,
   MAX_INTEREST_LENGTH,
   MAX_LAB_NAME,
-  fetchPublicProfile,
+  PUBLIC_ITEMS,
+  ensurePublicProfile,
   savePublicProfile,
   type PublicProfile,
 } from '@/lib/public-profile'
@@ -37,10 +38,10 @@ export function PublicProfileEditor({
   useEffect(() => {
     let cancelled = false
     setState('loading')
-    fetchPublicProfile(userId)
+    ensurePublicProfile(userId)
       .then((row) => {
         if (cancelled) return
-        const next = row ?? EMPTY_PUBLIC_PROFILE
+        const next = row
         setSaved(next)
         setForm(next)
         setState('ready')
@@ -102,11 +103,13 @@ export function PublicProfileEditor({
       if (saved.avatarPath && saved.avatarPath !== form.avatarPath) {
         void removeUnusedImages(userId, [saved.avatarPath])
       }
-      setSaved(form)
-      onSaved?.(form)
+      const next = { ...form, isPublic: true }
+      setSaved(next)
+      setForm(next)
+      onSaved?.(next)
       setMessage({
         ok: true,
-        text: form.isPublic ? '保存して公開しました。' : '保存しました（非公開）。',
+        text: '保存しました。',
       })
     } catch (e) {
       console.warn('Failed to save public profile:', e)
@@ -121,7 +124,7 @@ export function PublicProfileEditor({
       <div className="space-y-0.5">
         <h3 className="text-sm font-bold text-foreground">公開プロフィール</h3>
         <p className="text-muted-foreground">
-          本名・メールアドレス・身体情報は公開されません。公開をオンにするまで、他の人には見えません。見られるのはログインした人だけです。
+          本名・メールアドレス・身体情報は公開されません。見られるのはログインした人だけです。
         </p>
       </div>
 
@@ -233,28 +236,11 @@ export function PublicProfileEditor({
             )}
           </div>
 
-          <label className="flex items-center gap-2 font-bold text-foreground">
-            <input
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={form.isPublic}
-              onChange={(e) => update({ isPublic: e.target.checked })}
-            />
-            プロフィールを公開する（ログインした人が見られます）
-          </label>
-
           <fieldset className="space-y-1.5">
             <legend className="font-medium text-muted-foreground">
               公開する項目（表示名とアイコンは常に公開されます）
             </legend>
-            {(
-              [
-                ['showBio', '自己紹介'],
-                ['showLab', '研究室・所属'],
-                ['showInterests', '興味分野'],
-                ['showPostings', 'プロフィールに募集の一覧を載せる（限定公開は載りません）'],
-              ] as const
-            ).map(([key, label]) => (
+            {PUBLIC_ITEMS.map(([key, label]) => (
               <label key={key} className="flex items-center gap-2 text-foreground">
                 <input
                   type="checkbox"

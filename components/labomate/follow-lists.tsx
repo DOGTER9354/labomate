@@ -143,7 +143,7 @@ export function FollowLists({ userId }: { userId: string }) {
           {hidden > 0 && (
             <p className="text-muted-foreground">
               {followers.named.length > 0 ? 'ほか' : ''}
-              {hidden}人（プロフィール非公開）
+              {hidden}人（プロフィール未設定）
             </p>
           )}
           <p className="text-[11px] text-muted-foreground">この一覧はあなたにだけ表示されます。</p>
