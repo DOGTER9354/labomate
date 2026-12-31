@@ -72,7 +72,7 @@ import { isKeioEmail } from '@/lib/academic-auth'
 
 const PROFILE_STORAGE_KEY = 'labomate_user_profile'
 
-type ActiveTab = 'basic' | 'history' | 'wallet' | 'settings' | 'support'
+type ActiveTab = 'basic' | 'participate' | 'history' | 'wallet' | 'settings' | 'support'
 
 interface ProfileData {
   name: string
@@ -183,7 +183,7 @@ export default function ProfilePage() {
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [avatar, setAvatar] = useState<{ userId: string; path: string | null } | null>(null)
+  const [avatar, setAvatar] = useState<{ userId: string; path: string | null; name: string } | null>(null)
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -366,6 +366,9 @@ export default function ProfilePage() {
       ...DEFAULT_ATTRIBUTES,
     }))
   }
+
+  // 画面上部の名前は、公開の表示名にする
+  const headerName = (user && avatar?.userId === user.id && avatar.name) || profile.name
 
   const handleSaveProfile = async () => {
     if (!user) {
@@ -656,15 +659,15 @@ export default function ProfilePage() {
                   alt=""
                   className="size-full rounded-2xl object-cover"
                 />
-              ) : user && profile.name ? (
-                profile.name.slice(0, 1)
+              ) : user && headerName ? (
+                headerName.slice(0, 1)
               ) : (
                 <User className="size-6 text-muted-foreground" />
               )}
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-foreground">{profile.name}</h1>
+                <h1 className="text-xl font-bold text-foreground">{headerName}</h1>
                 {user ? (
                   isAcademicVerified ? (
                     <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-semibold flex items-center gap-1 px-2 py-0.5">
@@ -695,7 +698,7 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            {user ? (
+            {user && activeTab !== 'participate' ? null : user ? (
               isEditing ? (
                 <div className="flex items-center gap-2">
                   <Button
@@ -724,7 +727,7 @@ export default function ProfilePage() {
                   className="h-8 text-xs font-semibold gap-1.5"
                 >
                   <Edit3 className="size-3.5" />
-                  <span>{isJa ? 'プロフィールを編集' : 'Edit Profile'}</span>
+                  <span>{isJa ? '参加者情報を編集' : 'Edit details'}</span>
                 </Button>
               )
             ) : (
@@ -753,7 +756,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* 5つのタブバー */}
+        {/* タブバー */}
         <div className="flex items-center gap-6 border-b text-xs sm:text-sm font-semibold text-muted-foreground overflow-x-auto">
           <button
             type="button"
@@ -762,8 +765,21 @@ export default function ProfilePage() {
               activeTab === 'basic' ? 'text-foreground font-bold' : 'hover:text-foreground'
             }`}
           >
-            {isJa ? '基本情報' : 'Profile'}
+            {isJa ? 'プロフィール' : 'Profile'}
             {activeTab === 'basic' && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('participate')}
+            className={`pb-3 transition-colors relative whitespace-nowrap ${
+              activeTab === 'participate' ? 'text-foreground font-bold' : 'hover:text-foreground'
+            }`}
+          >
+            {isJa ? '参加情報' : 'Participation'}
+            {activeTab === 'participate' && (
               <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
             )}
           </button>
@@ -821,18 +837,26 @@ export default function ProfilePage() {
           </button>
         </div>
 
-        {/* タブ 1: 基本情報 */}
+        {/* タブ 1: プロフィール */}
         {activeTab === 'basic' && (
           <div className="space-y-6">
             {user && (
               <PublicProfileEditor
                 key={user.id}
                 userId={user.id}
-                onSaved={(p) => setAvatar({ userId: user.id, path: p.avatarPath })}
+                onSaved={(p) => setAvatar({ userId: user.id, path: p.avatarPath, name: p.displayName })}
               />
             )}
             {user && <FollowLists key={`follows-${user.id}`} userId={user.id} />}
+            {!user && (
+              <p className="text-xs text-muted-foreground">ログインすると、公開プロフィールを設定できます。</p>
+            )}
+          </div>
+        )}
 
+        {/* タブ: 参加情報（大学認証と参加者情報） */}
+        {activeTab === 'participate' && (
+          <div className="space-y-6">
             {/* 大学ドメイン認証 */}
             <div className="rounded-2xl border bg-card p-5 space-y-3">
               <div className="flex items-center justify-between">
@@ -936,16 +960,16 @@ export default function ProfilePage() {
               )}
             </div>
 
-            {/* ★ カテゴリA: 実験参加名義 & アカウント情報 */}
+            {/* ★ 参加者情報（本名・所属と、実験マッチング用の属性） */}
             <div className="rounded-2xl border bg-card p-5 space-y-4">
               <div className="flex items-center justify-between border-b pb-3">
                 <div className="space-y-0.5">
                   <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                     <UserCheck className="size-4 text-primary" />
-                    <span>実験参加名義 & アカウント情報</span>
+                    <span>参加者情報</span>
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    本名は、本名が必要な募集を予約したときだけ、募集者の名簿に共有されます。
+                    ほかの利用者の公開プロフィールには表示されません。
                   </p>
                 </div>
                 {!user ? (
@@ -959,27 +983,14 @@ export default function ProfilePage() {
                 ) : null}
               </div>
 
+              <div className="space-y-0.5">
+                <h4 className="text-xs font-bold text-foreground">本名・所属</h4>
+                <p className="text-[11px] text-muted-foreground">
+                  本名は、本名が必要な募集を予約したときだけ、募集者の名簿に共有されます。
+                </p>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="space-y-1.5">
-                  <label className="text-muted-foreground font-medium">アカウント名（ほかの利用者には表示されません）</label>
-                  <Input
-                    readOnly={!isEditing}
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className={!isEditing ? 'bg-muted/40 cursor-default focus-visible:ring-0' : ''}
-                    placeholder="例: たろう"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-muted-foreground font-medium">アカウントメール</label>
-                  <Input
-                    readOnly={true}
-                    value={formData.email}
-                    className="bg-muted/40 cursor-default focus-visible:ring-0 text-muted-foreground"
-                  />
-                </div>
-
                 <div className="space-y-1.5">
                   <label className="text-foreground font-bold flex items-center gap-1.5">
                     <span>本名（母国語表記・漢字等）</span>
@@ -1026,30 +1037,14 @@ export default function ProfilePage() {
                   />
                 </div>
               </div>
-            </div>
-
-            {/* ★ カテゴリB: 基本属性情報（実験マッチング用） */}
-            <div className="rounded-2xl border bg-card p-5 space-y-4">
-              <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 flex items-start gap-2.5 text-xs">
-                <SlidersHorizontal className="size-4 text-primary shrink-0 mt-0.5" />
+              <div className="flex items-center justify-between gap-2 border-t pt-4">
                 <div className="space-y-0.5">
-                  <p className="font-bold text-foreground">
-                    基本属性（利き手・視力・性別など）の事前登録をおすすめします
-                  </p>
+                  <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <Scale className="size-3.5 text-primary" />
+                    <span>基本属性（実験マッチング用）</span>
+                  </h4>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    あらかじめ登録しておくと、あなたの条件に合致した実験だけがトップページでハイライトされ、募集条件との不一致も自動判定されます。
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between border-b pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                    <Scale className="size-4 text-primary" />
-                    <span>基本属性情報（実験マッチング用）</span>
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    実験ごとの参加条件（右利き限定、裸眼限定、身長制限など）と自動照合されます。
+                    登録しておくと、参加条件（利き手・視力・身長など）に合う実験かを自動で判定します。
                   </p>
                 </div>
 
