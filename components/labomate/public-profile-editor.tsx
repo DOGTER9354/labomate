@@ -121,7 +121,7 @@ export function PublicProfileEditor({
       <div className="space-y-0.5">
         <h3 className="text-sm font-bold text-foreground">公開プロフィール</h3>
         <p className="text-muted-foreground">
-          本名・メールアドレス・身体情報は公開されません。公開をオンにするまで、他の人には見えません。
+          本名・メールアドレス・身体情報は公開されません。公開をオンにするまで、他の人には見えません。見られるのはログインした人だけです。
         </p>
       </div>
 
@@ -240,12 +240,43 @@ export function PublicProfileEditor({
               checked={form.isPublic}
               onChange={(e) => update({ isPublic: e.target.checked })}
             />
-            プロフィールを公開する（ログインしていない人も見られます）
+            プロフィールを公開する（ログインした人が見られます）
           </label>
+
+          <fieldset className="space-y-1.5">
+            <legend className="font-medium text-muted-foreground">
+              公開する項目（表示名とアイコンは常に公開されます）
+            </legend>
+            {(
+              [
+                ['showBio', '自己紹介'],
+                ['showLab', '研究室・所属'],
+                ['showInterests', '興味分野'],
+                ['showPostings', 'プロフィールに募集の一覧を載せる（限定公開は載りません）'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 text-foreground">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={form[key]}
+                  onChange={(e) => update({ [key]: e.target.checked })}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
 
           <div className="space-y-1.5">
             <p className="font-medium text-muted-foreground">他の人からの見え方</p>
-            <PublicProfileCard profile={form} />
+            <PublicProfileCard
+              profile={{
+                ...form,
+                bio: form.showBio ? form.bio : '',
+                labName: form.showLab ? form.labName : '',
+                interests: form.showInterests ? form.interests : [],
+              }}
+            />
           </div>
 
           {message && (

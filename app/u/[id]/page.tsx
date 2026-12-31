@@ -13,7 +13,7 @@ import { parseSlotTime } from '@/components/labomate/participant-calendar'
 import { useAuth } from '@/lib/auth-context'
 import { experimentImageUrl } from '@/lib/experiment-images'
 import { resolveImagePaths } from '@/lib/experiments'
-import { fetchPublicProfile, type PublicProfile } from '@/lib/public-profile'
+import { fetchVisibleProfile, type PublicProfile } from '@/lib/public-profile'
 import { supabase } from '@/lib/supabase'
 
 interface Posting {
@@ -74,9 +74,10 @@ export default function PublicProfilePage() {
       setLoading(true)
       setFailed(false)
       try {
-        const nextProfile = /^[0-9a-f-]{36}$/i.test(id) ? await fetchPublicProfile(id) : null
+        // ログインしていない人は読めないので、問い合わせない
+        const nextProfile = user && /^[0-9a-f-]{36}$/i.test(id) ? await fetchVisibleProfile(id) : null
         let nextPostings: Posting[] = []
-        if (nextProfile) {
+        if (nextProfile?.showPostings) {
           const { data, error } = await supabase
             .from('experiments')
             .select('id, title, lab_name, image_paths, slots, survey_url, is_long_term, created_at, owner_verified')
@@ -122,6 +123,14 @@ export default function PublicProfilePage() {
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-8 space-y-6">
         {loading ? (
           <p className="text-xs text-muted-foreground">読み込み中...</p>
+        ) : !user ? (
+          <p className="text-xs text-muted-foreground">
+            プロフィールを見るには
+            <Link href="/login" className="mx-1 font-bold text-primary underline">
+              ログイン
+            </Link>
+            してください。
+          </p>
         ) : failed ? (
           <p className="text-xs text-muted-foreground">読み込めませんでした。時間をおいて開き直してください。</p>
         ) : !profile ? (
@@ -141,6 +150,7 @@ export default function PublicProfilePage() {
               </p>
             )}
 
+            {profile.showPostings && (
             <section className="space-y-3">
               <h2 className="text-sm font-bold">募集一覧（{postings.length}件）</h2>
               {postings.length === 0 ? (
@@ -172,6 +182,7 @@ export default function PublicProfilePage() {
                 </ul>
               )}
             </section>
+            )}
           </>
         )}
       </main>

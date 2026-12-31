@@ -51,7 +51,7 @@ import {
 } from 'lucide-react'
 import { Experiment } from '@/lib/experiments'
 import { experimentImageUrl } from '@/lib/experiment-images'
-import { fetchPublicProfile, type PublicProfile } from '@/lib/public-profile'
+import { fetchPublicProfile, fetchVisibleProfile, type PublicProfile } from '@/lib/public-profile'
 import { UnverifiedOwnerBadge } from '@/components/labomate/experiment-badges'
 import { ReportExperiment } from '@/components/labomate/report-experiment'
 import { ProfileAvatar } from '@/components/labomate/public-profile-view'
@@ -308,8 +308,12 @@ export function ExperimentDialog({
   const [organizer, setOrganizer] = useState<{ id: string; profile: PublicProfile } | null>(null)
   useEffect(() => {
     if (!open || !organizerId) return
+    if (!user) {
+      setOrganizer(null)
+      return
+    }
     let cancelled = false
-    fetchPublicProfile(organizerId)
+    fetchVisibleProfile(organizerId)
       .then((profile) => {
         if (cancelled) return
         setOrganizer(profile?.isPublic ? { id: organizerId, profile } : null)
@@ -320,7 +324,7 @@ export function ExperimentDialog({
     return () => {
       cancelled = true
     }
-  }, [open, organizerId])
+  }, [open, organizerId, user?.id])
 
   // 参加者限定案内は別の表にあり、募集者と予約が有効な人だけが読める（予約直後にも取り直す）
   useEffect(() => {

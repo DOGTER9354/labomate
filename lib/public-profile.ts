@@ -16,6 +16,10 @@ export interface PublicProfile {
   interests: string[]
   avatarPath: string | null
   isPublic: boolean
+  showBio: boolean
+  showLab: boolean
+  showInterests: boolean
+  showPostings: boolean
 }
 
 export const EMPTY_PUBLIC_PROFILE: PublicProfile = {
@@ -25,17 +29,33 @@ export const EMPTY_PUBLIC_PROFILE: PublicProfile = {
   interests: [],
   avatarPath: null,
   isPublic: false,
+  showBio: true,
+  showLab: true,
+  showInterests: true,
+  showPostings: true,
 }
 
-/** 行がなければ null。非公開の行は本人にしか返らない（RLS） */
+/** 本人の行（編集用）。行がなければ null。他の人の表示には fetchVisibleProfile を使う */
 export async function fetchPublicProfile(userId: string): Promise<PublicProfile | null> {
   const { data, error } = await supabase
     .from('public_profiles')
-    .select('display_name, bio, lab_name, interests, avatar_path, is_public')
+    .select(
+      'display_name, bio, lab_name, interests, avatar_path, is_public, show_bio, show_lab, show_interests, show_postings'
+    )
     .eq('id', userId)
     .maybeSingle()
   if (error) throw error
-  if (!data) return null
+  return data ? toProfile(userId, data) : null
+}
+
+/** 他の人から見えるプロフィール。ログインしていない・非公開なら null。隠した項目は空で返る */
+export async function fetchVisibleProfile(userId: string): Promise<PublicProfile | null> {
+  const { data, error } = await supabase.rpc('get_profile', { p_id: userId })
+  if (error) throw error
+  return data ? toProfile(userId, data) : null
+}
+
+function toProfile(userId: string, data: any): PublicProfile {
   return {
     displayName: data.display_name || '',
     bio: data.bio || '',
@@ -47,6 +67,10 @@ export async function fetchPublicProfile(userId: string): Promise<PublicProfile 
         ? data.avatar_path
         : null,
     isPublic: Boolean(data.is_public),
+    showBio: data.show_bio !== false,
+    showLab: data.show_lab !== false,
+    showInterests: data.show_interests !== false,
+    showPostings: data.show_postings !== false,
   }
 }
 
@@ -59,6 +83,10 @@ export async function savePublicProfile(userId: string, profile: PublicProfile):
     interests: profile.interests,
     avatar_path: profile.avatarPath,
     is_public: profile.isPublic,
+    show_bio: profile.showBio,
+    show_lab: profile.showLab,
+    show_interests: profile.showInterests,
+    show_postings: profile.showPostings,
     updated_at: new Date().toISOString(),
   })
   if (error) throw error

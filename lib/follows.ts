@@ -20,13 +20,9 @@ export async function fetchFollowing(userId: string): Promise<FollowedUser[]> {
   const ids: string[] = (follows || []).map((row: any) => row.followee_id)
   if (ids.length === 0) return []
 
-  const { data: profiles, error: profileError } = await supabase
-    .from('public_profiles')
-    .select('id, display_name, lab_name, avatar_path')
-    .in('id', ids)
-    .eq('is_public', true)
+  const { data: profiles, error: profileError } = await supabase.rpc('get_profiles', { p_ids: ids })
   if (profileError) throw profileError
-  const byId = new Map((profiles || []).map((row: any) => [row.id, row]))
+  const byId = new Map(((profiles as any[]) || []).map((row: any) => [row.id, row]))
 
   return ids.flatMap((id) => {
     const row: any = byId.get(id)
