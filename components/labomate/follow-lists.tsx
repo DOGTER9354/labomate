@@ -59,7 +59,8 @@ export function FollowLists({ userId }: { userId: string }) {
     }
   }, [userId])
 
-  const remove = async (targetId: string) => {
+  const remove = async ({ id: targetId, displayName }: FollowedUser) => {
+    if (!window.confirm(`${displayName || 'この人'}さんのフォローを解除しますか？`)) return
     setRemoveError(false)
     try {
       await unfollow(userId, targetId)
@@ -117,7 +118,7 @@ export function FollowLists({ userId }: { userId: string }) {
                   key={item.id}
                   item={item}
                   action={
-                    <Button type="button" variant="outline" size="sm" onClick={() => remove(item.id)}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => remove(item)}>
                       解除
                     </Button>
                   }
