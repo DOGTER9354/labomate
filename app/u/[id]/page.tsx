@@ -48,15 +48,14 @@ export default function PublicProfilePage() {
   }, [isOwnPage, id])
 
   useEffect(() => {
-    // 非公開の自分のページを確認できるように、ログイン状態が分かってから読む
+    // 本人かどうかで見える内容が変わるので、ログイン状態が分かってから読む
     if (authLoading) return
     let cancelled = false
     const load = async () => {
       setLoading(true)
       setFailed(false)
       try {
-        // ログインしていない人は読めないので、問い合わせない
-        const nextProfile = user && /^[0-9a-f-]{36}$/i.test(id) ? await fetchVisibleProfile(id) : null
+        const nextProfile = /^[0-9a-f-]{36}$/i.test(id) ? await fetchVisibleProfile(id) : null
         if (cancelled) return
         setProfile(nextProfile)
       } catch (e) {
@@ -83,18 +82,20 @@ export default function PublicProfilePage() {
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-8 space-y-6">
         {loading ? (
           <p className="text-xs text-muted-foreground">読み込み中...</p>
-        ) : !user ? (
-          <p className="text-xs text-muted-foreground">
-            プロフィールを見るには
-            <Link href="/login" className="mx-1 font-bold text-primary underline">
-              ログイン
-            </Link>
-            してください。
-          </p>
         ) : failed ? (
           <p className="text-xs text-muted-foreground">読み込めませんでした。時間をおいて開き直してください。</p>
         ) : !profile ? (
-          <p className="text-xs text-muted-foreground">このプロフィールは公開されていません。</p>
+          <p className="text-xs text-muted-foreground">
+            このプロフィールは公開されていません。
+            {!user && (
+              <>
+                ログインすると見られる場合があります。
+                <Link href="/login" className="ml-1 font-bold text-primary underline">
+                  ログイン
+                </Link>
+              </>
+            )}
+          </p>
         ) : (
           <>
             {!profile.isPublic && (

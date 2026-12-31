@@ -23,6 +23,8 @@ export interface PublicProfile {
   showBadge: boolean
   /** 表示名とアイコン以外をまとめて隠す */
   isPrivate: boolean
+  /** ログインした人だけに見せる（ログインなしには出さない） */
+  membersOnly: boolean
   /** 認証先の大学名。get_profile で読んだときだけ入る */
   institution: string | null
 }
@@ -38,6 +40,7 @@ export const EMPTY_PUBLIC_PROFILE: PublicProfile = {
   showPostings: true,
   showBadge: true,
   isPrivate: false,
+  membersOnly: false,
   institution: null,
 }
 
@@ -46,7 +49,7 @@ export async function fetchPublicProfile(userId: string): Promise<PublicProfile 
   const { data, error } = await supabase
     .from('public_profiles')
     .select(
-      'display_name, bio, lab_name, interests, avatar_path, header_path, is_public, show_postings, show_badge, is_private'
+      'display_name, bio, lab_name, interests, avatar_path, header_path, is_public, show_postings, show_badge, is_private, members_only'
     )
     .eq('id', userId)
     .maybeSingle()
@@ -54,7 +57,7 @@ export async function fetchPublicProfile(userId: string): Promise<PublicProfile 
   return data ? toProfile(userId, data) : null
 }
 
-/** 他の人から見えるプロフィール。ログインしていない・非公開なら null。隠した項目は空で返る */
+/** 他の人から見えるプロフィール。見る権限がなければ null。隠した項目は空で返る */
 export async function fetchVisibleProfile(userId: string): Promise<PublicProfile | null> {
   const { data, error } = await supabase.rpc('get_profile', { p_id: userId })
   if (error) throw error
@@ -76,6 +79,7 @@ function toProfile(userId: string, data: any): PublicProfile {
     showPostings: data.show_postings !== false,
     showBadge: data.show_badge !== false,
     isPrivate: Boolean(data.is_private),
+    membersOnly: Boolean(data.members_only),
     institution: data.institution || null,
   }
 }
@@ -100,10 +104,19 @@ export async function savePublicProfile(userId: string, profile: PublicProfile):
   if (error) throw error
 }
 
-export async function setProfilePrivate(userId: string, isPrivate: boolean): Promise<void> {
+export type ProfileVisibility = 'public' | 'members' | 'private'
+
+export const visibilityOf = (p: PublicProfile): ProfileVisibility =>
+  p.isPrivate ? 'private' : p.membersOnly ? 'members' : 'public'
+
+export async function setProfileVisibility(userId: string, visibility: ProfileVisibility): Promise<void> {
   const { error } = await supabase
     .from('public_profiles')
-    .update({ is_private: isPrivate, updated_at: new Date().toISOString() })
+    .update({
+      is_private: visibility === 'private',
+      members_only: visibility === 'members',
+      updated_at: new Date().toISOString(),
+    })
     .eq('id', userId)
   if (error) throw error
 }

@@ -58,7 +58,6 @@ import {
 } from '@/components/ui/dialog'
 import { useLanguage } from '@/lib/language-context'
 import { PublicProfileEditor } from '@/components/labomate/public-profile-editor'
-import { experimentImageUrl } from '@/lib/experiment-images'
 import { useTheme } from '@/lib/theme-context'
 import { useFontSize } from '@/lib/font-size-context'
 import { useAuth } from '@/lib/auth-context'
@@ -182,7 +181,6 @@ export default function ProfilePage() {
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [avatar, setAvatar] = useState<{ userId: string; path: string | null; name: string } | null>(null)
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -371,9 +369,6 @@ export default function ProfilePage() {
       setActiveTab('settings')
     }
   }, [])
-
-  // 画面上部の名前は、公開の表示名にする
-  const headerName = (user && avatar?.userId === user.id && avatar.name) || profile.name
 
   const handleSaveProfile = async () => {
     if (!user) {
@@ -654,105 +649,6 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* プロフィール基本ヘッダーカード */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-6">
-          <div className="flex items-center gap-4">
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20 font-bold text-lg text-primary">
-              {user && avatar?.userId === user.id && avatar.path ? (
-                <img
-                  src={experimentImageUrl(avatar.path)}
-                  alt=""
-                  className="size-full rounded-2xl object-cover"
-                />
-              ) : user && headerName ? (
-                headerName.slice(0, 1)
-              ) : (
-                <User className="size-6 text-muted-foreground" />
-              )}
-            </div>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-foreground">{headerName}</h1>
-                {user ? (
-                  isAcademicVerified ? (
-                    <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-semibold flex items-center gap-1 px-2 py-0.5">
-                      <ShieldCheck className="size-3.5" />
-                      <span>{institutionName} 認証済み</span>
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] flex items-center gap-1">
-                      <AlertCircle className="size-3" />
-                      <span>一般アカウント（大学未認証）</span>
-                    </Badge>
-                  )
-                ) : (
-                  <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                    未ログイン
-                  </Badge>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {/* プロフィールのタブでは、公開されると誤解しないように本名などを出さない */}
-                {activeTab !== 'basic' && (
-                <>
-                {profile.realNameNative && profile.realNameEnglish ? (
-                  <span className="font-semibold text-foreground/80 mr-2">
-                    {profile.realNameNative} ({profile.realNameEnglish}) ·
-                  </span>
-                ) : null}
-                {profile.faculty} · {profile.grade} · {profile.email}
-                </>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div>
-            {user && activeTab !== 'participate' ? null : user ? (
-              isEditing ? (
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleCancelEdit}
-                    className="h-8 text-xs gap-1"
-                  >
-                    <X className="size-3.5" />
-                    <span>{isJa ? 'キャンセル' : 'Cancel'}</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={handleSaveProfile}
-                    className="h-8 text-xs font-bold gap-1 bg-primary text-primary-foreground"
-                  >
-                    <Save className="size-3.5" />
-                    <span>{isJa ? '保存する' : 'Save'}</span>
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleStartEdit}
-                  className="h-8 text-xs font-semibold gap-1.5"
-                >
-                  <Edit3 className="size-3.5" />
-                  <span>{isJa ? '参加者情報を編集' : 'Edit details'}</span>
-                </Button>
-              )
-            ) : (
-              <Button
-                size="sm"
-                onClick={() => router.push('/login')}
-                className="h-8 text-xs font-bold gap-1.5 bg-primary text-primary-foreground"
-              >
-                <LogIn className="size-3.5" />
-                <span>{isJa ? 'ログインして設定' : 'Sign In to Edit'}</span>
-              </Button>
-            )}
-          </div>
-        </div>
-
         {saveError && (
           <div role="alert" className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs font-bold">
             {saveError}
@@ -851,11 +747,7 @@ export default function ProfilePage() {
         {activeTab === 'basic' && (
           <div className="space-y-6">
             {user && (
-              <PublicProfileEditor
-                key={user.id}
-                userId={user.id}
-                onSaved={(p) => setAvatar({ userId: user.id, path: p.avatarPath, name: p.displayName })}
-              />
+              <PublicProfileEditor key={user.id} userId={user.id} />
             )}
             {!user && (
               <p className="text-xs text-muted-foreground">ログインすると、公開プロフィールを設定できます。</p>
@@ -866,6 +758,42 @@ export default function ProfilePage() {
         {/* タブ: 参加情報（大学認証と参加者情報） */}
         {activeTab === 'participate' && (
           <div className="space-y-6">
+            {user && (
+              <div className="flex justify-end">
+              {isEditing ? (
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleCancelEdit}
+                    className="h-8 text-xs gap-1"
+                  >
+                    <X className="size-3.5" />
+                    <span>{isJa ? 'キャンセル' : 'Cancel'}</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={handleSaveProfile}
+                    className="h-8 text-xs font-bold gap-1 bg-primary text-primary-foreground"
+                  >
+                    <Save className="size-3.5" />
+                    <span>{isJa ? '保存する' : 'Save'}</span>
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleStartEdit}
+                  className="h-8 text-xs font-semibold gap-1.5"
+                >
+                  <Edit3 className="size-3.5" />
+                  <span>{isJa ? '参加者情報を編集' : 'Edit details'}</span>
+                </Button>
+              )}
+              </div>
+            )}
+
             {/* 大学ドメイン認証 */}
             <div className="rounded-2xl border bg-card p-5 space-y-3">
               <div className="flex items-center justify-between">

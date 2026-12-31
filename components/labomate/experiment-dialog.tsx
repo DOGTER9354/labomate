@@ -310,10 +310,6 @@ export function ExperimentDialog({
   const [organizer, setOrganizer] = useState<{ id: string; profile: PublicProfile } | null>(null)
   useEffect(() => {
     if (!open || !organizerId) return
-    if (!user) {
-      setOrganizer(null)
-      return
-    }
     let cancelled = false
     fetchVisibleProfile(organizerId)
       .then((profile) => {

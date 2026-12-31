@@ -25,13 +25,7 @@ import {
   type PublicProfile,
 } from '@/lib/public-profile'
 
-export function PublicProfileEditor({
-  userId,
-  onSaved,
-}: {
-  userId: string
-  onSaved?: (profile: PublicProfile) => void
-}) {
+export function PublicProfileEditor({ userId }: { userId: string }) {
   const [saved, setSaved] = useState<PublicProfile>(EMPTY_PUBLIC_PROFILE)
   const [form, setForm] = useState<PublicProfile>(EMPTY_PUBLIC_PROFILE)
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
@@ -55,7 +49,6 @@ export function PublicProfileEditor({
         setSaved(next)
         setForm(next)
         setState('ready')
-        onSaved?.(next)
       })
       .catch((e) => {
         // 読み込めないまま保存すると既存の内容を空で上書きするので、編集させない
@@ -65,7 +58,6 @@ export function PublicProfileEditor({
     return () => {
       cancelled = true
     }
-    // onSaved は毎回作り直されるので依存に含めない
   }, [userId])
 
   const update = (patch: Partial<PublicProfile>) => {
@@ -147,7 +139,6 @@ export function PublicProfileEditor({
       const next = { ...draft, isPublic: true }
       setSaved(next)
       setForm(next)
-      onSaved?.(next)
       setInterestInput('')
       setEditing(false)
       setMessage({ ok: true, text: '保存しました。' })
@@ -181,29 +172,31 @@ export function PublicProfileEditor({
     return (
       <div className="space-y-4">
         {saved.isPrivate && <PrivateNotice />}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground">
-            {saved.isPrivate ? 'あなたの公開プロフィール' : 'ログインした人には、次のように表示されます。'}
-          </p>
-          <div className="flex items-center gap-3">
-            <Link href={`/u/${userId}`} className="flex items-center gap-1 text-xs font-bold text-primary">
-              自分の公開ページを見る
-              <ExternalLink className="size-3" />
-            </Link>
-            <Button type="button" size="sm" variant="outline" onClick={startEdit} className="gap-1.5">
-              <Edit3 className="size-3.5" />
-              編集する
-            </Button>
-          </div>
-        </div>
         {messageLine}
         <PublicProfileCard
           profile={{ ...saved, showBadge: true }}
-          underName={<FollowStats userId={userId} />}
+          underName={
+            <div className="space-y-2">
+              <FollowStats userId={userId} />
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="button" size="sm" variant="outline" onClick={startEdit} className="gap-1.5">
+                  <Edit3 className="size-3.5" />
+                  編集する
+                </Button>
+                <Link href={`/u/${userId}`} className="flex items-center gap-1 text-xs font-bold text-primary">
+                  公開ページを見る
+                  <ExternalLink className="size-3" />
+                </Link>
+              </div>
+            </div>
+          }
         />
         {!saved.isPrivate && (
           <p className="text-xs text-muted-foreground">
-            非公開にする場合は、「設定」タブの「プライバシー設定」で変えられます。
+            {saved.membersOnly
+              ? 'ログインした人に公開されます。'
+              : 'ログインしていない人にも公開されます。'}
+            公開範囲は「設定」タブの「プライバシー設定」で変えられます。
           </p>
         )}
         <ProfilePostings userId={userId} />
@@ -217,6 +210,7 @@ export function PublicProfileEditor({
         <h3 className="text-sm font-bold text-foreground">公開プロフィールを編集</h3>
         <p className="text-muted-foreground">
           本名・メールアドレス・身体情報は公開されません。
+          {!saved.isPrivate && !saved.membersOnly && 'ここに入力した内容は、ログインしていない人にも公開されます。'}
         </p>
       </div>
 
