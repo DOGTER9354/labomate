@@ -63,6 +63,7 @@ import {
   type SlotBooking,
   type TimeChange,
 } from '@/lib/slot-booking-sync'
+import { notifyParticipants } from '@/lib/notify-participants'
 import { ExperimentImagePicker } from '@/components/labomate/experiment-image-picker'
 import {
   BLANK_DRAFT,
@@ -1163,10 +1164,22 @@ export function CreateExperimentDialog({
       cleanupImages(imagePaths)
 
       if (isEditing && mode === 'in-person') {
+        const updated: { id: string; from: string }[] = []
+        let syncFailed = false
         try {
-          await syncBookingTimes(String(initialData.id), slots, originalSlots)
+          await syncBookingTimes(String(initialData.id), slots, originalSlots, updated)
         } catch (syncError) {
           console.error('Sync booking times error:', syncError)
+          syncFailed = true
+        }
+        const mailWarning = await notifyParticipants({
+          experimentId: String(initialData.id),
+          kind: 'time_changed',
+          applicationIds: updated.map((u) => u.id),
+          oldTimes: Object.fromEntries(updated.map((u) => [u.id, u.from])),
+        })
+        if (mailWarning) window.alert(mailWarning)
+        if (syncFailed) {
           onSuccess?.()
           throw new Error(
             '募集は保存しましたが、予約の時刻を更新できませんでした。この画面を閉じずに、もう一度保存してください。'
@@ -2579,7 +2592,7 @@ export function CreateExperimentDialog({
           <DialogHeader className="space-y-2">
             <DialogTitle className="text-base font-bold">予約の時刻も変更します</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-              参加者には自動で通知されません。変更後に必ず本人へ連絡してください（連絡先は参加者管理で確認できます）。参加者がGoogleカレンダーなどに追加済みの予定は変わりません。
+              保存すると、対象の参加者にメールで知らせます。参加者がGoogleカレンダーなどに追加済みの予定は自動では変わりません。
             </DialogDescription>
           </DialogHeader>
           <ul className="space-y-2 text-xs max-h-[40dvh] overflow-y-auto">

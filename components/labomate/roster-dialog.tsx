@@ -29,6 +29,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { isUpcomingBooking } from '@/lib/slot-time'
+import { notifyParticipants } from '@/lib/notify-participants'
 
 interface ApplicantRecord {
   id: string
@@ -251,10 +253,13 @@ export function RosterDialog({
   // ★ 特定ユーザーの応募を完全にリセット（未応募の初期状態に戻し、枠を1つ返却する）
   const handleResetUserSlot = async (app: ApplicantRecord) => {
     const targetName = app.applicant_name_native || app.applicant_name || app.applicant_email
+    // これからの予約を取り消すときは、本人にメールで知らせる
+    const willNotify = app.status === '確定' && isUpcomingBooking(app as any, experiment)
     const confirmed = window.confirm(
       `${targetName} さんの応募をリセット（取り消し）しますか？\n\n` +
         `・このユーザーは未応募の初期状態に戻り、再度エントリーできるようになります。\n` +
-        `・確保されていた参加枠が1つ返却されます。`
+        `・確保されていた参加枠が1つ返却されます。` +
+        (willNotify ? `\n・本人に取り消しをメールで知らせます。` : '')
     )
     if (!confirmed) return
 
@@ -268,6 +273,15 @@ export function RosterDialog({
         .eq('id', app.id)
 
       if (cancelErr) throw cancelErr
+
+      if (willNotify) {
+        const mailWarning = await notifyParticipants({
+          experimentId: String(experiment.id),
+          kind: 'cancelled',
+          applicationIds: [String(app.id)],
+        })
+        if (mailWarning) alert(mailWarning)
+      }
 
       // 期限切れ以外のアクティブ枠だった場合、募集側の残枠を1つ戻す
       if (app.status !== '期限切れ（未回答）') {

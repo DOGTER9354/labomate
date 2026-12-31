@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { useLanguage } from '@/lib/language-context'
 import { isPastSlot } from '@/lib/slot-time'
+import { notifyParticipants } from '@/lib/notify-participants'
 import { supabase } from '@/lib/supabase'
 import { CreateExperimentDialog } from '@/components/labomate/create-experiment-dialog'
 import { resolveImagePaths } from '@/lib/experiments'
@@ -254,6 +255,12 @@ export default function ManagePage() {
         appError = error
       }
 
+      const mailWarning = await notifyParticipants({
+        experimentId: String(deletingId),
+        kind: 'withdrawn',
+        applicationIds: cancelIds.map(String),
+      })
+
       setMyExperiments((prev) =>
         prev.map((exp) =>
           exp.id === deletingId ? { ...exp, withdrawn_at: withdrawnAt, image_paths: [] } : exp
@@ -264,6 +271,7 @@ export default function ManagePage() {
         console.error('Cancel applications error:', appError)
         alert('募集は取り下げましたが、予約を中止にできませんでした。参加予定の方へ直接連絡してください。')
       }
+      if (mailWarning) alert(mailWarning)
     } catch (err: any) {
       console.error('Delete experiment error:', err)
       alert(err.message || '募集の取り下げに失敗しました。')
@@ -574,7 +582,7 @@ export default function ManagePage() {
             <p className="text-xs text-muted-foreground leading-relaxed">
               「<strong className="text-foreground">{deletingTitle}</strong>」の募集を取り下げます。
               一覧と共有リンクから非表示になり、これからの予約は「中止・募集終了」になります。参加記録は残ります。
-              参加予定の方には自動で通知されないので、直接連絡してください。画像は削除されます。
+              参加予定の方にはメールで知らせます。画像は削除されます。
             </p>
 
             {affected === null && (

@@ -101,14 +101,18 @@ export function validateSlotEdit(
   return null
 }
 
-/** 予約の時刻を枠に合わせる。何度実行しても同じ結果になる */
+/**
+ * 予約の時刻を枠に合わせる。何度実行しても同じ結果になる。
+ * 書き換えた予約は updated に足す（途中で失敗しても、そこまでの分をお知らせできるように）
+ */
 export async function syncBookingTimes(
   experimentId: string,
   slots: Slot[],
-  originalSlots: Slot[]
+  originalSlots: Slot[],
+  updated: { id: string; from: string }[] = []
 ): Promise<void> {
   const changes = findTimeChanges(slots, originalSlots, await fetchSlotBookings(experimentId))
-  for (const { to, ids } of changes) {
+  for (const { from, to, ids } of changes) {
     const { data, error } = await supabase
       .from('applications')
       .update({ slot_time: to })
@@ -116,6 +120,7 @@ export async function syncBookingTimes(
       .eq('status', '確定')
       .select('id')
     if (error) throw error
+    updated.push(...(data ?? []).map((row) => ({ id: String(row.id), from })))
     // 権限で止められた更新はエラーにならないので、件数で確かめる
     if ((data?.length ?? 0) !== ids.length) throw new Error('一部の予約を更新できませんでした')
   }
