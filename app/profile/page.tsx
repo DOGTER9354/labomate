@@ -1566,27 +1566,18 @@ export default function ProfilePage() {
                 </h3>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl border bg-card p-4 space-y-2 hover:border-primary/40 transition-colors">
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">被験者向け</Badge>
-                  <h4 className="font-bold text-foreground text-sm">実験・調査への参加ステップ</h4>
-                  <p className="text-muted-foreground leading-relaxed text-[11px]">
-                    1. 「探す」から空きコマや関心のある実験・調査を検索<br />
-                    2. 希望の時間帯スロットを選択して応募確定<br />
-                    3. 当日に会場またはオンラインで参加し、謝礼を受領
-                  </p>
-                </div>
-
-                <div className="rounded-xl border bg-card p-4 space-y-2 hover:border-primary/40 transition-colors">
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">研究者向け</Badge>
-                  <h4 className="font-bold text-foreground text-sm">実験募集・参加枠の管理</h4>
-                  <p className="text-muted-foreground leading-relaxed text-[11px]">
-                    1. 「募集」タブから新規の対面募集またはアンケートを作成<br />
-                    2. 実施場所・所要時間・謝礼内容・募集スロット枠を設定<br />
-                    3. 応募状況のリアルタイム確認や不要になった募集の取り下げが可能
-                  </p>
-                </div>
-              </div>
+              <Link
+                href="/guide"
+                className="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 text-xs hover:border-primary/40 transition-colors"
+              >
+                <span className="space-y-1">
+                  <span className="block font-bold text-foreground text-sm">CoLabo の使い方</span>
+                  <span className="block text-muted-foreground leading-relaxed text-[11px]">
+                    参加のしかた、募集の作り方と管理、よくある質問
+                  </span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </Link>
             </section>
 
             <section className="space-y-3">
