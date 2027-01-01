@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Loader2, UserX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -52,18 +52,27 @@ export function DeleteAccount() {
   }
 
   return (
-    <div className="flex justify-center">
-      <button
-        type="button"
+    // ログアウトの行と同じ形にして、上に線を引く
+    <div className="flex items-center justify-between gap-3 border-t pt-4">
+      <div className="space-y-0.5">
+        <p className="font-bold text-destructive flex items-center gap-1.5">
+          <UserX className="size-3.5" />
+          <span>退会</span>
+        </p>
+        <p className="text-[11px] text-muted-foreground">アカウントを削除します。元に戻せません</p>
+      </div>
+      <Button
+        size="sm"
+        variant="outline"
         onClick={() => {
           setConfirm('')
           setError(null)
           setOpen(true)
         }}
-        className="text-[11px] text-muted-foreground underline hover:text-destructive"
+        className="h-8 shrink-0 text-xs font-semibold text-destructive hover:text-destructive"
       >
-        退会（アカウントを削除）する
-      </button>
+        退会する
+      </Button>
 
       <Dialog open={open} onOpenChange={(next) => !sending && setOpen(next)}>
         <DialogContent className="max-w-sm">

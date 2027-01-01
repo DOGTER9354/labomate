@@ -1548,6 +1548,8 @@ export default function ProfilePage() {
                   </Button>
                 </div>
               )}
+
+              {user && <DeleteAccount />}
             </div>
           </div>
         )}
@@ -1737,8 +1739,6 @@ export default function ProfilePage() {
                 </div>
               </div>
             </section>
-
-            {user && <DeleteAccount />}
           </div>
         )}
       </main>
