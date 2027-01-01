@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { useLanguage } from '@/lib/language-context'
 import { supabase } from '@/lib/supabase'
-import { experimentHref, saveReturnExp } from '@/lib/login-return'
+import { returnHref, returnTargetFromSearch, saveReturnTarget, type ReturnTarget } from '@/lib/login-return'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -36,10 +36,10 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  // 募集の詳細から来た場合（?exp=）は、ログイン後や「戻る」で同じ募集を開く
-  const [returnExp, setReturnExp] = useState<string | null>(null)
+  // 募集（?exp=）やプロフィール（?u=）から来た場合は、ログイン後や「戻る」で同じ画面を開く
+  const [returnTarget, setReturnTarget] = useState<ReturnTarget | null>(null)
   useEffect(() => {
-    setReturnExp(new URLSearchParams(window.location.search).get('exp'))
+    setReturnTarget(returnTargetFromSearch(window.location.search))
   }, [])
 
   // メール＋パスワードの認証処理
@@ -62,13 +62,13 @@ export default function LoginPage() {
           text: isJa ? 'ログインしました。ダッシュボードへ移動します...' : 'Signed in! Redirecting...',
         })
         setTimeout(() => {
-          saveReturnExp(null)
-          router.push(experimentHref(returnExp))
+          saveReturnTarget(null)
+          router.push(returnHref(returnTarget))
           router.refresh()
         }, 1000)
       } else {
         // 新規登録
-        saveReturnExp(returnExp)
+        saveReturnTarget(returnTarget)
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -133,7 +133,7 @@ export default function LoginPage() {
 
     try {
       setLoading(true)
-      saveReturnExp(returnExp)
+      saveReturnTarget(returnTarget)
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -156,11 +156,15 @@ export default function LoginPage() {
       {/* 戻るリンク */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md mb-4">
         <Link
-          href={experimentHref(returnExp)}
+          href={returnHref(returnTarget)}
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium"
         >
           <ArrowLeft className="size-4" />
-          <span>{isJa ? 'ダッシュボードに戻る' : 'Back to Dashboard'}</span>
+          <span>
+            {returnTarget?.kind === 'u'
+              ? isJa ? 'プロフィールに戻る' : 'Back to Profile'
+              : isJa ? 'ダッシュボードに戻る' : 'Back to Dashboard'}
+          </span>
         </Link>
       </div>
 

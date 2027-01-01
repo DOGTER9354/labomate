@@ -61,7 +61,7 @@ import {
 import { supabase } from '@/lib/supabase'
 import { RemainingTime } from '@/components/labomate/remaining-time'
 import { isUpcomingBooking, parseSlotTime } from '@/lib/slot-time'
-import { experimentHref, takeReturnExp } from '@/lib/login-return'
+import { returnHref, takeReturnTarget } from '@/lib/login-return'
 import { useAuth } from '@/lib/auth-context'
 
 type StudyModeTab = 'all' | 'in-person' | 'online'
@@ -494,13 +494,13 @@ export function Dashboard() {
     }
   }, [experiments, authLoading, hasLoaded, loadError])
 
-  // ログインする前に見ていた募集へ戻る
+  // ログインする前に見ていた募集やプロフィールへ戻る
   useEffect(() => {
     if (!user) return
-    const returnExp = takeReturnExp()
-    if (returnExp && new URLSearchParams(window.location.search).get('exp') !== returnExp) {
-      window.location.replace(experimentHref(returnExp))
-    }
+    const target = takeReturnTarget()
+    if (!target) return
+    if (target.kind === 'exp' && new URLSearchParams(window.location.search).get('exp') === target.id) return
+    window.location.replace(returnHref(target))
   }, [user])
 
   const removeExpParam = () => {

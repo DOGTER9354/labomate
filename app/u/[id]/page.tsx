@@ -10,6 +10,7 @@ import { fetchMyFollowerCount } from '@/lib/follows'
 import { ProfilePostings } from '@/components/labomate/profile-postings'
 import { PrivateNotice } from '@/components/labomate/private-notice'
 import { useAuth } from '@/lib/auth-context'
+import { loginHref } from '@/lib/login-return'
 import { fetchPublicProfile, fetchVisibleProfile, type PublicProfile } from '@/lib/public-profile'
 
 export default function PublicProfilePage() {
@@ -98,7 +99,7 @@ export default function PublicProfilePage() {
             {profile.loginRequired && (
               <p className="text-xs text-muted-foreground">
                 ログインすると詳しく見られます。
-                <Link href="/login" className="ml-1 font-bold text-primary underline">
+                <Link href={loginHref({ kind: 'u', id })} className="ml-1 font-bold text-primary underline">
                   ログイン
                 </Link>
               </p>

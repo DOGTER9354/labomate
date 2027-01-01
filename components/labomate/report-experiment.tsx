@@ -67,7 +67,7 @@ export function ReportExperiment({ experimentId }: { experimentId: string }) {
       {open &&
         (!user ? (
           <p className="text-[11px] text-muted-foreground text-center">
-            通報するには<Link href={loginHref(experimentId)} className="text-primary underline">ログイン</Link>
+            通報するには<Link href={loginHref({ kind: 'exp', id: experimentId })} className="text-primary underline">ログイン</Link>
             が必要です。
           </p>
         ) : (

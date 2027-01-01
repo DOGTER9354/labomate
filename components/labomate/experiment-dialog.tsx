@@ -1789,7 +1789,7 @@ export function ExperimentDialog({
               </Button>
               {!user && !isSoldOut ? (
                 <Link
-                  href={loginHref(String(experiment.id))}
+                  href={loginHref({ kind: 'exp', id: String(experiment.id) })}
                   className="inline-flex h-7 min-w-32 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90"
                 >
                   <ShieldCheck className="size-3.5" />

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { LogIn, Sparkles, AlertCircle, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/language-context'
-import { loginHref } from '@/lib/login-return'
+import { currentReturnTarget, loginHref } from '@/lib/login-return'
 
 interface AuthGuardDialogProps {
   open: boolean
@@ -78,7 +78,7 @@ export function AuthGuardDialog({
           <Button
             onClick={() => {
               onOpenChange(false)
-              router.push(loginHref(new URLSearchParams(window.location.search).get('exp')))
+              router.push(loginHref(currentReturnTarget()))
             }}
             className="w-full h-9 text-xs font-bold gap-1.5 bg-primary text-primary-foreground shadow-sm"
           >
