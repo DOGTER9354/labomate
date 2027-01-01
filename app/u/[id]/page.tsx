@@ -96,7 +96,7 @@ export default function PublicProfilePage() {
               </p>
             )}
             {ownPrivate && <PrivateNotice />}
-            <PublicProfileCard profile={profile} underName={<ShareProfileButton userId={id} />} />
+            <PublicProfileCard profile={profile} actions={<ShareProfileButton userId={id} />} />
             {profile.loginRequired && (
               <p className="text-xs text-muted-foreground">
                 ログインすると詳しく見られます。

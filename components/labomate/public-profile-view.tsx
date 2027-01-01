@@ -37,10 +37,13 @@ export function ProfileHeaderImage({ path }: { path: string | null }) {
 export function PublicProfileCard({
   profile,
   underName,
+  actions,
 }: {
   profile: PublicProfile
   /** 表示名の下に足すもの（マイページのフォロー数） */
   underName?: React.ReactNode
+  /** 操作ボタン。広い画面では名前の段の右端、狭い画面では名前の下に置く */
+  actions?: React.ReactNode
 }) {
   const { language } = useLanguage()
   const affiliation = [standingLabel(profile.standing, language === 'ja'), profile.labName]
@@ -50,7 +53,8 @@ export function PublicProfileCard({
     <div className="overflow-hidden rounded-2xl border bg-card">
       <ProfileHeaderImage path={profile.headerPath} />
       <div className="p-5 space-y-3">
-      <div className="flex items-start gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
         {/* アイコンはヘッダー画像の下端に重ねる */}
         <span className="relative -mt-10 rounded-full bg-card">
           <ProfileAvatar path={profile.avatarPath} />
@@ -67,6 +71,13 @@ export function PublicProfileCard({
           )}
           {underName && <div className="mt-1">{underName}</div>}
         </div>
+      </div>
+      {/* 狭い画面では、名前の文字の位置にそろえる */}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-3 pl-[4.25rem] sm:shrink-0 sm:justify-end sm:pl-0">
+          {actions}
+        </div>
+      )}
       </div>
       {profile.bio && (
         <p className="text-xs text-foreground/90 whitespace-pre-wrap break-words">{profile.bio}</p>

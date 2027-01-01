@@ -209,20 +209,20 @@ export function PublicProfileEditor({ userId }: { userId: string }) {
         )}
         <PublicProfileCard
           profile={{ ...saved, showBadge: true }}
-          underName={
-            <div className="space-y-2">
-              <FollowStats userId={userId} />
-              <div className="flex flex-wrap items-center gap-3">
+          underName={<FollowStats userId={userId} />}
+          actions={
+            <div className="flex flex-col items-start gap-4 sm:items-end">
+              <div className="flex gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={startEdit} className="gap-1.5">
                   <Edit3 className="size-3.5" />
                   編集する
                 </Button>
                 <ShareProfileButton userId={userId} />
-                <Link href={`/u/${userId}`} className="flex items-center gap-1 text-xs font-bold text-primary">
-                  公開ページを見る
-                  <ExternalLink className="size-3" />
-                </Link>
               </div>
+              <Link href={`/u/${userId}`} className="flex items-center gap-1 text-xs font-bold text-primary">
+                公開ページを見る
+                <ExternalLink className="size-3" />
+              </Link>
             </div>
           }
         />
