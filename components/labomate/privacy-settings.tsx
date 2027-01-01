@@ -1,7 +1,16 @@
 'use client'
 
-// 公開プロフィールの公開範囲。選ぶとすぐに保存する
+// 公開プロフィールの公開範囲。選んだら確認してから保存する
 import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   ensurePublicProfile,
   setProfileVisibility,
@@ -16,11 +25,26 @@ const OPTIONS: { value: ProfileVisibility | 'friends'; label: string; descriptio
   { value: 'private', label: '非公開', description: 'だれに対しても、表示名とアイコンだけが表示されます。' },
 ]
 
+/** 変更後に何が起きるか（確認の画面で出す） */
+const EFFECTS: Record<ProfileVisibility, string> = {
+  public:
+    'ログインしていない人も、自己紹介や募集の一覧などを見られるようになります。SNS に貼ったリンクのプレビューには、表示名・アイコン・自己紹介が出ます。',
+  members:
+    '自己紹介や募集の一覧などは、ログインした人だけが見られるようになります。ログインしていない人には、表示名とアイコンだけが表示されます。',
+  private:
+    'あなた以外には、表示名とアイコンだけが表示されます。SNS にすでに貼ったリンクのプレビューは、しばらく残ることがあります。',
+}
+
+const labelOf = (value: ProfileVisibility) => OPTIONS.find((o) => o.value === value)?.label ?? ''
+
 export function PrivacySettingsCard({ userId }: { userId: string }) {
   const [visibility, setVisibility] = useState<ProfileVisibility | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  // 確認中の変更先。閉じる動きの間も文言が消えないように、開閉は別に持つ
+  const [pending, setPending] = useState<ProfileVisibility>('private')
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -76,7 +100,9 @@ export function PrivacySettingsCard({ userId }: { userId: string }) {
                 checked={visibility === value}
                 disabled={busy || value === 'friends'}
                 onChange={() => {
-                  if (value !== 'friends') void change(value)
+                  if (value === 'friends') return
+                  setPending(value)
+                  setConfirmOpen(true)
                 }}
               />
               <span className="space-y-0.5">
@@ -96,6 +122,31 @@ export function PrivacySettingsCard({ userId }: { userId: string }) {
           保存できませんでした。通信環境を確認してください。
         </p>
       )}
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {visibility && `「${labelOf(visibility)}」から「${labelOf(pending)}」に変えますか？`}
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">{EFFECTS[pending]}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmOpen(false)}>
+              キャンセル
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setConfirmOpen(false)
+                void change(pending)
+              }}
+            >
+              変更する
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
