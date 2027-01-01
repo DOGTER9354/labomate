@@ -1,12 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { Download, X, Share, PlusSquare, Smartphone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 const DISMISS_STORAGE_KEY = 'colabo_pwa_banner_dismissed'
 
 export function PwaInstallBanner() {
+  const pathname = usePathname()
   const [showBanner, setShowBanner] = useState(false)
   const [isIos, setIsIos] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
@@ -74,7 +76,8 @@ export function PwaInstallBanner() {
     } catch (e) {}
   }
 
-  if (!showBanner) return null
+  // 入力する画面では、ボタンに重ならないように出さない
+  if (!showBanner || pathname === '/login' || pathname === '/reset-password') return null
 
   return (
     <div className="fixed bottom-20 left-3 right-3 z-40 sm:left-auto sm:right-6 sm:max-w-sm animate-in slide-in-from-bottom-5 duration-300">

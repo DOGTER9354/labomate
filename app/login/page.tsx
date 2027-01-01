@@ -8,7 +8,6 @@ import {
   Mail,
   Lock,
   User,
-  ArrowLeft,
   Loader2,
   CheckCircle2,
   AlertCircle,
@@ -19,6 +18,8 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { useLanguage } from '@/lib/language-context'
 import { supabase } from '@/lib/supabase'
+import { BackLink } from '@/components/labomate/back-link'
+import { PasswordInput } from '@/components/labomate/password-input'
 import { returnHref, returnTargetFromSearch, saveReturnTarget, type ReturnTarget } from '@/lib/login-return'
 
 export default function LoginPage() {
@@ -26,7 +27,7 @@ export default function LoginPage() {
   const { language } = useLanguage()
   const isJa = language === 'ja'
 
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
+  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
@@ -40,6 +41,7 @@ export default function LoginPage() {
   const [returnTarget, setReturnTarget] = useState<ReturnTarget | null>(null)
   useEffect(() => {
     setReturnTarget(returnTargetFromSearch(window.location.search))
+    if (new URLSearchParams(window.location.search).has('reset')) setMode('reset')
   }, [])
 
   // メール＋パスワードの認証処理
@@ -109,11 +111,44 @@ export default function LoginPage() {
       console.error(err)
       setMessage({
         type: 'error',
-        text: err.message || (isJa ? '認証エラーが発生しました。' : 'Authentication failed.'),
+        text:
+          err.code === 'invalid_credentials'
+            ? isJa
+              ? 'メールアドレスかパスワードが違います。Google で登録した人は「Google アカウントで続ける」を使ってください。パスワードでもログインしたい場合は「パスワードを忘れた場合」から設定できます。'
+              : 'Wrong email or password. If you signed up with Google, use "Continue with Google", or set a password via "Forgot your password?".'
+            : err.message || (isJa ? '認証エラーが発生しました。' : 'Authentication failed.'),
       })
     } finally {
       setLoading(false)
     }
+  }
+
+  // パスワード再設定のメールを送る
+  const handleResetRequest = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setMessage(null)
+    setLoading(true)
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+    setLoading(false)
+    // 続けて押したときの制限は、登録の有無が分からないように成功と同じ扱いにする
+    if (error && !/only request this after/i.test(error.message)) {
+      console.error('Reset request error:', error)
+      setMessage({
+        type: 'error',
+        text: isJa
+          ? 'メールを送れませんでした。時間をおいてもう一度お試しください。'
+          : 'Could not send the email. Please try again later.',
+      })
+      return
+    }
+    setMessage({
+      type: 'success',
+      text: isJa
+        ? '登録されているメールアドレスには、再設定のメールを送りました。メール内のリンクを開いてください。届かない場合は、迷惑メールを確認するか、1分ほど待ってもう一度お試しください。Google で登録した人は「Google アカウントで続ける」でログインできます。'
+        : 'If the address is registered, we sent a reset email. Check your spam folder or try again in a minute. Google users can sign in with "Continue with Google".',
+    })
   }
 
   // Google ログイン
@@ -156,17 +191,10 @@ export default function LoginPage() {
     <div className="min-h-dvh bg-background text-foreground flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       {/* 戻るリンク */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md mb-4">
-        <Link
-          href={returnHref(returnTarget)}
+        <BackLink
+          fallback={returnHref(returnTarget)}
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium"
-        >
-          <ArrowLeft className="size-4" />
-          <span>
-            {returnTarget?.kind === 'u'
-              ? isJa ? 'プロフィールに戻る' : 'Back to Profile'
-              : isJa ? 'ダッシュボードに戻る' : 'Back to Dashboard'}
-          </span>
-        </Link>
+        />
       </div>
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md space-y-6">
@@ -176,7 +204,9 @@ export default function LoginPage() {
             <Compass className="size-7" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {mode === 'signin'
+            {mode === 'reset'
+              ? isJa ? 'パスワードの再設定' : 'Reset your password'
+              : mode === 'signin'
               ? isJa ? 'CoLabo にログイン' : 'Sign in to CoLabo'
               : isJa ? '新規アカウントを作成' : 'Create an Account'}
           </h1>
@@ -189,37 +219,38 @@ export default function LoginPage() {
 
         {/* 認証カード */}
         <div className="rounded-2xl border bg-card p-6 shadow-sm space-y-5">
-          {/* サインイン / 新規登録タブ */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signin')
-                setMessage(null)
-              }}
-              className={`py-2 rounded-lg transition-all ${
-                mode === 'signin'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {isJa ? 'ログイン' : 'Sign In'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signup')
-                setMessage(null)
-              }}
-              className={`py-2 rounded-lg transition-all ${
-                mode === 'signup'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {isJa ? '新規作成' : 'Sign Up'}
-            </button>
-          </div>
+          {mode !== 'reset' && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signin')
+                  setMessage(null)
+                }}
+                className={`py-2 rounded-lg transition-all ${
+                  mode === 'signin'
+                    ? 'bg-background text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {isJa ? 'ログイン' : 'Sign In'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signup')
+                  setMessage(null)
+                }}
+                className={`py-2 rounded-lg transition-all ${
+                  mode === 'signup'
+                    ? 'bg-background text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {isJa ? '新規作成' : 'Sign Up'}
+              </button>
+            </div>
+          )}
 
           {/* 通知メッセージ */}
           {message && (
@@ -239,6 +270,41 @@ export default function LoginPage() {
             </div>
           )}
 
+          {mode === 'reset' ? (
+            <form onSubmit={handleResetRequest} className="space-y-3.5 text-xs">
+              <div className="space-y-1">
+                <label htmlFor="reset-email" className="text-muted-foreground font-semibold">
+                  {isJa ? '登録したメールアドレス' : 'Your email address'} *
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                  <Input
+                    id="reset-email"
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="pl-9 h-9 text-xs"
+                  />
+                </div>
+              </div>
+              <Button type="submit" disabled={loading} className="w-full h-9 text-xs font-bold">
+                {loading && <Loader2 className="size-3.5 animate-spin mr-1.5" />}
+                <span>{isJa ? '再設定のメールを送る' : 'Send reset email'}</span>
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signin')
+                  setMessage(null)
+                }}
+                className="block mx-auto text-primary underline"
+              >
+                {isJa ? 'ログインに戻る' : 'Back to sign in'}
+              </button>
+            </form>
+          ) : (
+          <>
           <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
             {isJa ? 'ログイン・登録すると、' : 'By signing in, you agree to the '}
             <Link href="/terms" className="text-primary underline">
@@ -362,9 +428,8 @@ export default function LoginPage() {
               </label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                <Input
+                <PasswordInput
                   required
-                  type="password"
                   placeholder="••••••••"
                   minLength={6}
                   value={password}
@@ -372,6 +437,18 @@ export default function LoginPage() {
                   className="pl-9 h-9 text-xs"
                 />
               </div>
+              {mode === 'signin' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('reset')
+                    setMessage(null)
+                  }}
+                  className="text-[11px] text-primary underline"
+                >
+                  {isJa ? 'パスワードを忘れた場合' : 'Forgot your password?'}
+                </button>
+              )}
             </div>
 
             <Button
@@ -387,6 +464,8 @@ export default function LoginPage() {
               </span>
             </Button>
           </form>
+          </>
+          )}
         </div>
       </div>
     </div>

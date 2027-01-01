@@ -42,6 +42,9 @@ export function BottomNav() {
     },
   ]
 
+  // ログインと再設定の画面では出さない（下のボタンやカードに重なるため。戻るリンクは画面の上にある）
+  if (pathname === '/login' || pathname === '/reset-password') return null
+
   return (
     <nav
       aria-label="Bottom Navigation"

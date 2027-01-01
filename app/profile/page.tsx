@@ -48,6 +48,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/labomate/password-input'
 import {
   Dialog,
   DialogContent,
@@ -1976,8 +1977,7 @@ export default function ProfilePage() {
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground">新しいパスワード</label>
-              <Input
-                type="password"
+              <PasswordInput
                 placeholder="6文字以上の英数字"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -1987,8 +1987,7 @@ export default function ProfilePage() {
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground">新しいパスワード（確認用）</label>
-              <Input
-                type="password"
+              <PasswordInput
                 placeholder="もう一度入力してください"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

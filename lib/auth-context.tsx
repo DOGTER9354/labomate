@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import { arrivedByRecovery } from '@/lib/password-recovery'
 
 interface AuthContextType {
   user: User | null
@@ -26,6 +27,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // 初回セッション取得
     supabase.auth.getSession().then(({ data: { session } }) => {
+      // 再設定のリンクが別のページに着いた場合（Supabase の戻り先の許可がないときなど）
+      if (session && arrivedByRecovery && window.location.pathname !== '/reset-password') {
+        window.location.replace('/reset-password')
+      }
       setSession(session)
       setUser(session?.user ?? null)
       setLoading(false)
