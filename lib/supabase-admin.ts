@@ -1,6 +1,6 @@
 /**
  * サーバー専用の Supabase 管理クライアント（service_role）。
- * - API ルート（app/api/**）からのみ import すること。クライアントコンポーネントから import しない。
+ * - API ルート（app/api/**）と、サーバー側のメタデータ生成からのみ import すること。クライアントコンポーネントから import しない。
  * - SUPABASE_SERVICE_ROLE_KEY は絶対に NEXT_PUBLIC_ を付けない（ブラウザに公開されてしまう）。
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
