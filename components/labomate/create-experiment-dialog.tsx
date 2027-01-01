@@ -2656,7 +2656,7 @@ export function CreateExperimentDialog({
 
       {/* 推奨事前知識フィルターOFF時の確認ダイアログ */}
       <Dialog open={timeChanges !== null} onOpenChange={(o) => !o && setTimeChanges(null)}>
-        <DialogContent className="max-w-md p-6 space-y-4">
+        <DialogContent className="max-w-md sm:max-w-md p-6 space-y-4">
           <DialogHeader className="space-y-2">
             <DialogTitle className="text-base font-bold">予約の時刻も変更します</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
@@ -2692,7 +2692,7 @@ export function CreateExperimentDialog({
       </Dialog>
 
       <Dialog open={confirmWarningOpen} onOpenChange={setConfirmWarningOpen}>
-        <DialogContent className="max-w-md p-6 space-y-4">
+        <DialogContent className="max-w-md sm:max-w-md p-6 space-y-4">
           <DialogHeader className="space-y-2">
             <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
               <AlertTriangle className="size-5" />

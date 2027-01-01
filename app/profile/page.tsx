@@ -1779,7 +1779,7 @@ export default function ProfilePage() {
       />
 
       <Dialog open={contactModalOpen} onOpenChange={setContactModalOpen}>
-        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="max-w-md sm:max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader className="space-y-1.5">
             <div className="flex items-center gap-2">
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -1882,7 +1882,7 @@ export default function ProfilePage() {
       </Dialog>
 
       <Dialog open={emailModalOpen} onOpenChange={setEmailModalOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md sm:max-w-md">
           <DialogHeader className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -1956,7 +1956,7 @@ export default function ProfilePage() {
       </Dialog>
 
       <Dialog open={passwordModalOpen} onOpenChange={setPasswordModalOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md sm:max-w-md">
           <DialogHeader className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">

@@ -71,7 +71,7 @@ export function ProfileDialog({ open, onOpenChange, onSave }: ProfileDialogProps
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-md sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
             <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 border-emerald-200">

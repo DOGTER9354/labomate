@@ -265,7 +265,7 @@ export function MyBookingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
+      <DialogContent className="max-w-md sm:max-w-2xl max-h-[85dvh] overflow-y-auto">
         <DialogHeader className="space-y-1.5">
           <div className="flex items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
