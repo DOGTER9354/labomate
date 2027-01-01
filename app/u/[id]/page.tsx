@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { PublicProfileCard } from '@/components/labomate/public-profile-view'
 import { FollowButton } from '@/components/labomate/follow-button'
+import { ShareProfileButton } from '@/components/labomate/share-profile-button'
 import { fetchMyFollowerCount } from '@/lib/follows'
 import { ProfilePostings } from '@/components/labomate/profile-postings'
 import { PrivateNotice } from '@/components/labomate/private-notice'
@@ -95,7 +96,7 @@ export default function PublicProfilePage() {
               </p>
             )}
             {ownPrivate && <PrivateNotice />}
-            <PublicProfileCard profile={profile} />
+            <PublicProfileCard profile={profile} underName={<ShareProfileButton userId={id} />} />
             {profile.loginRequired && (
               <p className="text-xs text-muted-foreground">
                 ログインすると詳しく見られます。

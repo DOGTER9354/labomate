@@ -9,6 +9,7 @@ import { PublicProfileCard, ProfileAvatar, ProfileHeaderImage } from '@/componen
 import { ProfilePostings } from '@/components/labomate/profile-postings'
 import { PrivateNotice } from '@/components/labomate/private-notice'
 import { FollowStats } from '@/components/labomate/follow-lists'
+import { ShareProfileButton } from '@/components/labomate/share-profile-button'
 import { removeUnusedImages, uploadExperimentImage } from '@/lib/experiment-images'
 import {
   AVATAR_MAX_EDGE,
@@ -183,6 +184,7 @@ export function PublicProfileEditor({ userId }: { userId: string }) {
                   <Edit3 className="size-3.5" />
                   編集する
                 </Button>
+                <ShareProfileButton userId={userId} />
                 <Link href={`/u/${userId}`} className="flex items-center gap-1 text-xs font-bold text-primary">
                   公開ページを見る
                   <ExternalLink className="size-3" />
