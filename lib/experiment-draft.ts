@@ -2,6 +2,7 @@
 // 本体は experiment_drafts テーブル（RLS で本人のみ）で、端末をまたいで再開できる。
 // 通信できないとき・テーブルが無いときのために、ブラウザ（localStorage）にも控えを持つ。
 // experiments テーブルには入れない（非公開の募集もクライアントに読み込まれるため）。
+import { isBadgeId, type BadgeId } from '@/lib/badges'
 import { supabase } from '@/lib/supabase'
 import { isExperimentCategory, resolveImagePaths, type ExperimentCategory } from '@/lib/experiments'
 
@@ -28,7 +29,7 @@ export interface ExperimentDraft {
   hasClosingDate: boolean
   onlineClosingDate: string
   allowMultipleSlots: boolean
-  requiresKeioBadge: boolean
+  requiredBadges: BadgeId[]
   /** '' は募集の形式に合わせた初期値 */
   realNameChoice: string
   /** '' は定型文 */
@@ -68,7 +69,7 @@ export const BLANK_DRAFT: ExperimentDraft = {
   hasClosingDate: false,
   onlineClosingDate: '',
   allowMultipleSlots: false,
-  requiresKeioBadge: true,
+  requiredBadges: [],
   realNameChoice: '',
   realNameReason: '',
   filterPriorKnowledge: false,
@@ -109,6 +110,11 @@ function sanitizeDraft(value: any): ExperimentDraft | null {
     }
   }
   draft.categories = draft.categories.filter(isExperimentCategory)
+  // 以前の形（慶應限定の ON/OFF）で保存された下書きは、制限が外れないように引き継ぐ
+  if (!Array.isArray(value.requiredBadges) && value.requiresKeioBadge === true) {
+    draft.requiredBadges = ['keio']
+  }
+  draft.requiredBadges = draft.requiredBadges.filter(isBadgeId)
   draft.imagePaths = resolveImagePaths(draft.imagePaths)
   draft.customQualifications = draft.customQualifications.filter((q: unknown) => typeof q === 'string')
   draft.slots = draft.slots.filter((s: any) => s && typeof s.time === 'string')
