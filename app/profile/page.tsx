@@ -122,6 +122,9 @@ export default function ProfilePage() {
   const { theme, setTheme } = useTheme()
   const { fontSize, setFontSize } = useFontSize()
   const { user, signOut } = useAuth()
+  // Google だけでログインしている人。メールとパスワードは Google 側のものではないので、表示を分ける
+  const providers: string[] = user?.app_metadata?.providers ?? []
+  const isGoogleOnly = providers.includes('google') && !providers.includes('email')
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('basic')
   const [isEditing, setIsEditing] = useState(false)
@@ -551,7 +554,7 @@ export default function ProfilePage() {
       const { error } = await supabase.auth.updateUser({ password: newPassword })
       if (error) throw error
 
-      setPasswordSuccessMsg('パスワードを変更しました。')
+      setPasswordSuccessMsg(isGoogleOnly ? 'パスワードを設定しました。' : 'パスワードを変更しました。')
       setNewPassword('')
       setConfirmPassword('')
       setTimeout(() => {
@@ -1304,8 +1307,11 @@ export default function ProfilePage() {
                     <span>登録メールアドレス</span>
                   </p>
                   <p className="text-[11px] text-muted-foreground">現在: {profile.email}</p>
+                  {isGoogleOnly && (
+                    <p className="text-[11px] text-muted-foreground">Google でログインしています</p>
+                  )}
                 </div>
-                {user ? (
+                {isGoogleOnly ? null : user ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -1334,9 +1340,13 @@ export default function ProfilePage() {
                 <div className="space-y-0.5">
                   <p className="font-bold text-foreground flex items-center gap-1.5">
                     <Lock className="size-3.5 text-muted-foreground" />
-                    <span>パスワードの再設定</span>
+                    <span>{isGoogleOnly ? 'CoLabo 用のパスワード' : 'パスワードの再設定'}</span>
                   </p>
-                  <p className="text-[11px] text-muted-foreground">アカウントのセキュリティ設定を更新します</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {isGoogleOnly
+                      ? '設定すると、メールアドレスとパスワードでもログインできます。Google のパスワードは変わりません。'
+                      : 'アカウントのセキュリティ設定を更新します'}
+                  </p>
                 </div>
                 {user ? (
                   <Button
@@ -1349,7 +1359,7 @@ export default function ProfilePage() {
                     }}
                     className="h-8 text-xs self-start sm:self-auto font-medium"
                   >
-                    パスワードを変更
+                    {isGoogleOnly ? 'パスワードを設定' : 'パスワードを変更'}
                   </Button>
                 ) : (
                   <Button
@@ -1953,11 +1963,13 @@ export default function ProfilePage() {
                 <KeyRound className="size-5" />
               </span>
               <DialogTitle className="text-base font-bold text-foreground">
-                パスワードの変更
+                {isGoogleOnly ? 'CoLabo 用のパスワードを設定' : 'パスワードの変更'}
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-              新しいログインパスワード（6文字以上）を設定してください。
+              {isGoogleOnly
+                ? 'CoLabo にログインするためのパスワード（6文字以上）を設定してください。Google のパスワードとは別のものです。'
+                : '新しいログインパスワード（6文字以上）を設定してください。'}
             </DialogDescription>
           </DialogHeader>
 
