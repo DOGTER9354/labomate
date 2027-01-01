@@ -10,6 +10,8 @@ import { ProfilePostings } from '@/components/labomate/profile-postings'
 import { PrivateNotice } from '@/components/labomate/private-notice'
 import { FollowStats } from '@/components/labomate/follow-lists'
 import { ShareProfileButton } from '@/components/labomate/share-profile-button'
+import { useLanguage } from '@/lib/language-context'
+import { STANDINGS, needsStandingCheck, standingLabel } from '@/lib/standing'
 import { removeUnusedImages, uploadExperimentImage } from '@/lib/experiment-images'
 import {
   AVATAR_MAX_EDGE,
@@ -20,6 +22,7 @@ import {
   MAX_INTERESTS,
   MAX_INTEREST_LENGTH,
   MAX_LAB_NAME,
+  confirmStanding,
   ensurePublicProfile,
   fetchVisibleProfile,
   savePublicProfile,
@@ -34,6 +37,8 @@ export function PublicProfileEditor({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const { language } = useLanguage()
+  const isJa = language === 'ja'
 
   useEffect(() => {
     let cancelled = false
@@ -121,6 +126,21 @@ export function PublicProfileEditor({ userId }: { userId: string }) {
     setEditing(false)
   }
 
+  const keepStanding = async () => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const standingUpdatedAt = await confirmStanding(userId)
+      setSaved((prev) => ({ ...prev, standingUpdatedAt }))
+      setForm((prev) => ({ ...prev, standingUpdatedAt }))
+    } catch (e) {
+      console.warn('Failed to confirm standing:', e)
+      setMessage({ ok: false, text: '保存できませんでした。通信環境を確認してください。' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const handleSave = async () => {
     if (!form.displayName.trim()) {
       setMessage({ ok: false, text: '表示名を入力してください。' })
@@ -174,6 +194,19 @@ export function PublicProfileEditor({ userId }: { userId: string }) {
       <div className="space-y-4">
         {saved.isPrivate && <PrivateNotice />}
         {messageLine}
+        {needsStandingCheck(saved.standing, saved.standingUpdatedAt) && (
+          <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+            <p>学年は最新ですか？（今の設定：{standingLabel(saved.standing, isJa)}）</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" onClick={startEdit} disabled={busy}>
+                変更する
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={keepStanding} disabled={busy}>
+                このままでよい
+              </Button>
+            </div>
+          </div>
+        )}
         <PublicProfileCard
           profile={{ ...saved, showBadge: true }}
           underName={
@@ -289,11 +322,29 @@ export function PublicProfileEditor({ userId }: { userId: string }) {
       </label>
 
       <label className="block space-y-1">
-        <span className="font-medium text-muted-foreground">研究室・所属（任意）</span>
+        <span className="font-medium text-muted-foreground">学年・立場（任意）</span>
+        <select
+          value={form.standing ?? ''}
+          className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          onChange={(e) =>
+            update({ standing: e.target.value || null, standingUpdatedAt: new Date().toISOString() })
+          }
+        >
+          <option value="">未選択</option>
+          {STANDINGS.map((s) => (
+            <option key={s.value} value={s.value}>
+              {isJa ? s.ja : s.en}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="block space-y-1">
+        <span className="font-medium text-muted-foreground">所属（任意）</span>
         <Input
           value={form.labName}
           maxLength={MAX_LAB_NAME}
-          placeholder="例: ○○研究会"
+          placeholder="例: ○○大学 ○○研究会、株式会社○○"
           onChange={(e) => update({ labName: e.target.value })}
         />
       </label>

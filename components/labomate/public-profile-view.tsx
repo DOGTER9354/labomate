@@ -2,6 +2,8 @@
 
 import { VerifiedBadge } from '@/components/labomate/verified-badge'
 import { User } from 'lucide-react'
+import { useLanguage } from '@/lib/language-context'
+import { standingLabel } from '@/lib/standing'
 import { Badge } from '@/components/ui/badge'
 import { experimentImageUrl } from '@/lib/experiment-images'
 import type { PublicProfile } from '@/lib/public-profile'
@@ -40,6 +42,10 @@ export function PublicProfileCard({
   /** 表示名の下に足すもの（マイページのフォロー数） */
   underName?: React.ReactNode
 }) {
+  const { language } = useLanguage()
+  const affiliation = [standingLabel(profile.standing, language === 'ja'), profile.labName]
+    .filter(Boolean)
+    .join('・')
   return (
     <div className="overflow-hidden rounded-2xl border bg-card">
       <ProfileHeaderImage path={profile.headerPath} />
@@ -56,8 +62,8 @@ export function PublicProfileCard({
           {profile.showBadge && profile.institution && (
             <VerifiedBadge institution={profile.institution} />
           )}
-          {profile.labName && (
-            <p className="text-xs text-muted-foreground break-words">{profile.labName}（自己申告）</p>
+          {affiliation && (
+            <p className="text-xs text-muted-foreground break-words">{affiliation}（自己申告）</p>
           )}
           {underName && <div className="mt-1">{underName}</div>}
         </div>

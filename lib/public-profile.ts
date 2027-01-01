@@ -14,6 +14,9 @@ export interface PublicProfile {
   displayName: string
   bio: string
   labName: string
+  /** 学年・立場（lib/standing.ts の値）。未選択は null */
+  standing: string | null
+  standingUpdatedAt: string | null
   interests: string[]
   avatarPath: string | null
   headerPath: string | null
@@ -35,6 +38,8 @@ export const EMPTY_PUBLIC_PROFILE: PublicProfile = {
   displayName: '',
   bio: '',
   labName: '',
+  standing: null,
+  standingUpdatedAt: null,
   interests: [],
   avatarPath: null,
   headerPath: null,
@@ -52,7 +57,7 @@ export async function fetchPublicProfile(userId: string): Promise<PublicProfile 
   const { data, error } = await supabase
     .from('public_profiles')
     .select(
-      'display_name, bio, lab_name, interests, avatar_path, header_path, is_public, show_postings, show_badge, is_private, members_only'
+      'display_name, bio, lab_name, standing, standing_updated_at, interests, avatar_path, header_path, is_public, show_postings, show_badge, is_private, members_only'
     )
     .eq('id', userId)
     .maybeSingle()
@@ -75,6 +80,8 @@ function toProfile(userId: string, data: any): PublicProfile {
     displayName: data.display_name || '',
     bio: data.bio || '',
     labName: data.lab_name || '',
+    standing: data.standing || null,
+    standingUpdatedAt: data.standing_updated_at || null,
     interests: Array.isArray(data.interests) ? data.interests : [],
     avatarPath: ownPath(data.avatar_path),
     headerPath: ownPath(data.header_path),
@@ -93,6 +100,8 @@ const contentColumns = (p: PublicProfile) => ({
   display_name: p.displayName.trim(),
   bio: p.bio.trim(),
   lab_name: p.labName.trim(),
+  standing: p.standing,
+  standing_updated_at: p.standingUpdatedAt,
   interests: p.interests,
   avatar_path: p.avatarPath,
   header_path: p.headerPath,
@@ -106,6 +115,17 @@ export async function savePublicProfile(userId: string, profile: PublicProfile):
     .from('public_profiles')
     .upsert({ id: userId, ...contentColumns(profile) })
   if (error) throw error
+}
+
+/** 学年が今も正しいと本人が確認した */
+export async function confirmStanding(userId: string): Promise<string> {
+  const now = new Date().toISOString()
+  const { error } = await supabase
+    .from('public_profiles')
+    .update({ standing_updated_at: now })
+    .eq('id', userId)
+  if (error) throw error
+  return now
 }
 
 export type ProfileVisibility = 'public' | 'members' | 'private'
