@@ -25,7 +25,8 @@ export async function POST(request: Request) {
       .maybeSingle()
 
     const isOwn =
-      app && (app.applicant_id === user.id || (user.email && app.applicant_email === user.email))
+      // メールでの一致は、アカウント ID のない古い予約だけ
+      app && (app.applicant_id ? app.applicant_id === user.id : Boolean(user.email && app.applicant_email === user.email))
     if (!app || !isOwn) return fail('回答枠が見つかりません。', 404)
 
     if (app.status !== '確定' && !app.status?.includes('回答中')) {

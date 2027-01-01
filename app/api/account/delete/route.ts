@@ -39,10 +39,11 @@ export async function POST(request: Request) {
     const admin = getAdminClient()
     const columns = 'id, experiment_id, status, slot_id, slot_time, format, applied_at'
 
-    // 古い予約はメールアドレスだけで紐づいていることがある
+    // 古い予約はメールアドレスだけで紐づいていることがある。アカウント ID がある予約は、
+    // メールが同じでも別の人のもの（メールを変えた人の予約）なので含めない
     const byId = check(await admin.from('applications').select(columns).eq('applicant_id', user.id))
     const byEmail = user.email
-      ? check(await admin.from('applications').select(columns).eq('applicant_email', user.email))
+      ? check(await admin.from('applications').select(columns).is('applicant_id', null).eq('applicant_email', user.email))
       : []
     const myApps = [...new Map([...(byId || []), ...(byEmail || [])].map((a) => [a.id, a])).values()]
     const myAppIds = new Set(myApps.map((a) => a.id))
