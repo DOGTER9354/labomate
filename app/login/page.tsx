@@ -99,9 +99,10 @@ export default function LoginPage() {
 
         setMessage({
           type: 'success',
+          // 登録済みのメールには何も届かない。登録の有無が他の人に分からないように、全員に同じ文を出す
           text: isJa
-            ? '確認メールを送信しました。メール内のリンクをクリックして登録を完了してください。'
-            : 'Confirmation email sent! Please check your inbox.',
+            ? '確認メールを送信しました。メール内のリンクをクリックして登録を完了してください。届かない場合は、すでに登録されている可能性があります。「Google アカウントで続ける」か、ログインをお試しください。'
+            : 'Confirmation email sent! Please check your inbox. If nothing arrives, the address may already be registered: try "Continue with Google" or sign in.',
         })
       }
     } catch (err: any) {
