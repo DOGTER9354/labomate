@@ -179,8 +179,8 @@ export function CreateExperimentDialog({
   const [uploadingImages, setUploadingImages] = useState(false)
   // このフォームで扱った画像（読み込んだ＋追加した）。使われなくなった分をあとで削除する
   const knownImagePaths = useRef(new Set<string>())
-  const [durationMins, setDurationMins] = useState('30')
-  const [rewardType, setRewardType] = useState('謝礼なし')
+  const [durationMins, setDurationMins] = useState('')
+  const [rewardType, setRewardType] = useState('')
   const [customRewardType, setCustomRewardType] = useState('')
   const [rewardAmount, setRewardAmount] = useState('0')
   const [description, setDescription] = useState('')
@@ -212,6 +212,14 @@ export function CreateExperimentDialog({
   const [newCustomQualText, setNewCustomQualText] = useState('')
 
   const [confirmWarningOpen, setConfirmWarningOpen] = useState(false)
+  // 保存の前に確認する「削除される日時枠」
+  const [removedSlots, setRemovedSlots] = useState<{ times: string[]; changes: TimeChange[] } | null>(null)
+  // 編集中の未保存の変更を調べるための、開いた直後の内容
+  const [loadKey, setLoadKey] = useState(0)
+  const [resetKey, setResetKey] = useState(0)
+  const [editBaseline, setEditBaseline] = useState<string | null>(null)
+  const [savedGuide, setSavedGuide] = useState('')
+  const [savedCode, setSavedCode] = useState('')
 
   const [slots, setSlots] = useState<{ id: string; time: string; capacity: number }[]>([])
 
@@ -369,6 +377,11 @@ export function CreateExperimentDialog({
     setCopiedLink(false)
     setErrorMsg(null)
     setIsConditionsOpen(false)
+    setRemovedSlots(null)
+    setEditBaseline(null)
+    setSavedGuide('')
+    setSavedCode('')
+    setLoadKey((k) => k + 1)
 
     const today = new Date()
     const year = today.getFullYear()
@@ -412,6 +425,7 @@ export function CreateExperimentDialog({
               return
             }
             setParticipantGuide(data?.guide || '')
+            setSavedGuide(data?.guide || '')
             setGuideLoadedFor(String(initialData.id))
           })
       }
@@ -424,10 +438,12 @@ export function CreateExperimentDialog({
       setImagePaths(initialImages)
       initialImages.forEach((p) => knownImagePaths.current.add(p))
       setLocation(initialData.location || '')
-      setDurationMins(String(initialData.duration_mins || 30))
+      setDurationMins(String(initialData.duration_mins || ''))
 
-      const rType = initialData.reward_type || '謝礼なし'
-      if (REWARD_OPTIONS.includes(rType)) {
+      // 「謝礼なし（ボランティア）」も「謝礼なし」として扱う
+      const savedReward: string = initialData.reward_type || ''
+      const rType = savedReward.startsWith('謝礼なし') ? '謝礼なし' : savedReward
+      if (!rType || REWARD_OPTIONS.includes(rType)) {
         setRewardType(rType)
         setCustomRewardType('')
       } else {
@@ -450,6 +466,7 @@ export function CreateExperimentDialog({
             if (cancelled || !data?.code) return
             setHasSavedCode(true)
             setCompletionCode((current) => current || data.code)
+            setSavedCode(data.code)
           })
       }
       setExpiryHours(
@@ -534,7 +551,7 @@ export function CreateExperimentDialog({
     return () => {
       cancelled = true
     }
-  }, [open, initialData, userId])
+  }, [open, initialData, userId, resetKey])
 
   useEffect(() => {
     if (mode === 'in-person' && !isTotalManuallyEdited) {
@@ -581,10 +598,26 @@ export function CreateExperimentDialog({
   }
   const draftJson = JSON.stringify(currentDraft)
 
-  // 選んでいなければ、単発のオンライン回答は「不要」、それ以外は「必要」
-  const needsRealName = realNameChoice
-    ? realNameChoice === 'yes'
-    : !(mode === 'online' && !isLongTerm)
+  // 案内と完了コードはあとから読み込むので、別に比べる
+  const editJson = JSON.stringify({ ...currentDraft, participantGuide: '', completionCode: '' })
+  // 募集人数の自動計算などが落ち着いた内容を、開いた直後の状態として控える
+  useEffect(() => {
+    if (!open || !isEditing || loadKey === 0 || editBaseline !== null) return
+    const timer = window.setTimeout(() => setEditBaseline(editJson), 0)
+    return () => window.clearTimeout(timer)
+  }, [open, isEditing, loadKey, editBaseline, editJson])
+  const isDirty =
+    isEditing &&
+    editBaseline !== null &&
+    (editJson !== editBaseline ||
+      (guideLoadedFor === String(initialData?.id) && participantGuide !== savedGuide) ||
+      (completionCode !== '' && completionCode !== savedCode))
+  const deletedSlotCount = originalSlots.filter(
+    (o) => mode === 'online' || !slots.some((s) => s.id === o.id)
+  ).length
+
+  // '' は未選択（公開・保存の前に必ず選んでもらう）
+  const needsRealName = realNameChoice === 'yes'
 
   // 単発のオンライン回答だけが対象。以前からあるコードなしの募集は、編集時は任意のまま
   const usesCompletionCode = mode === 'online' && !isLongTerm
@@ -670,6 +703,7 @@ export function CreateExperimentDialog({
       setCloseConfirmOpen(true)
       return
     }
+    if (isDirty && !window.confirm('保存していない変更があります。破棄して閉じますか？')) return
     if (draftReady && userId && hasStoredDraft.current) clearDraft(userId)
     if (!createdShareUrl) cleanupImages()
     onOpenChange(false)
@@ -700,6 +734,12 @@ export function CreateExperimentDialog({
     onOpenChange(false)
   }
 
+  const handleRevert = () => {
+    if (!window.confirm('変更を元に戻しますか？')) return
+    cleanupImages()
+    setResetKey((k) => k + 1)
+  }
+
   const handleDiscardDraft = () => {
     if (userId) clearDraft(userId)
     cleanupImages()
@@ -718,6 +758,11 @@ export function CreateExperimentDialog({
   const handleModeChange = (newMode: 'in-person' | 'online') => {
     setMode(newMode)
     setIsTotalManuallyEdited(false)
+    if (newMode === 'online' && rewardType && rewardType !== '謝礼なし' && rewardType !== savedRewardOption) {
+      setRewardType('')
+      setCustomRewardType('')
+      setRewardAmount('0')
+    }
     if (newMode === 'online') {
       setTotalSpots(30)
     } else {
@@ -846,7 +891,16 @@ export function CreateExperimentDialog({
     setCustomQualifications((prev) => prev.filter((_, i) => i !== index))
   }
 
-  const isAmountDisabled = rewardType === 'その他' || rewardType === '謝礼なし'
+  const isAmountDisabled = !rewardType || rewardType === 'その他' || rewardType === '謝礼なし'
+
+  // オンラインは今は「謝礼なし」だけ（対面の謝礼は CoLabo を通さないので制限しない）。
+  // すでに謝礼つきで公開した募集は、編集時にその種類を残せる
+  const savedRewardType: string = initialData?.reward_type || ''
+  const savedRewardOption = !savedRewardType || savedRewardType.startsWith('謝礼なし')
+    ? ''
+    : REWARD_OPTIONS.includes(savedRewardType) ? savedRewardType : 'その他'
+  const isRewardSelectable = (option: string) =>
+    mode === 'in-person' || option === '謝礼なし' || option === savedRewardOption
 
   // 日時枠の欄は画面より長いので、先頭に合わせる
   const scrollToField = (field: string) => {
@@ -881,6 +935,7 @@ export function CreateExperimentDialog({
     { field: 'location', label: '実施場所', missing: mode === 'in-person' && !location.trim() },
     { field: 'url', label: '回答URL', missing: mode === 'online' && !isLongTerm && !surveyUrl.trim() },
     { field: 'duration', label: '所要時間', missing: !(parseInt(durationMins, 10) > 0) },
+    { field: 'realName', label: '本名の扱い', missing: !realNameChoice },
     { field: 'code', label: '完了コード', missing: isCodeRequired && !completionCode },
     { field: 'slots', label: '日時枠', missing: mode === 'in-person' && slots.length === 0 },
     {
@@ -893,7 +948,8 @@ export function CreateExperimentDialog({
       label: '謝礼の内容',
       missing:
         paysReward &&
-        ((rewardType === 'その他' && !customRewardType.trim()) ||
+        (!rewardType ||
+          (rewardType === 'その他' && !customRewardType.trim()) ||
           (mode === 'in-person' && !isAmountDisabled && !(parseInt(rewardAmount, 10) > 0))),
     },
   ].filter((item) => item.missing)
@@ -908,7 +964,6 @@ export function CreateExperimentDialog({
     requiredBadges.length
       ? `${BADGES.filter((b) => requiredBadges.includes(b.id)).map((b) => b.label).join('・')}バッジが必要`
       : 'バッジ指定なし',
-    needsRealName ? '本名が必要' : '本名は不要',
     ...(extraConditionCount > 0 ? [`追加条件 ${extraConditionCount}件`] : []),
   ].join(' ／ ')
 
@@ -948,7 +1003,7 @@ export function CreateExperimentDialog({
 
     const durationNum = parseInt(durationMins, 10)
     if (isNaN(durationNum) || durationNum <= 0) {
-      setErrorMsg('目安所要時間を正しく入力してください。', 'duration')
+      setErrorMsg('所要時間を1分以上で選択または入力してください。', 'duration')
       return
     }
 
@@ -968,6 +1023,16 @@ export function CreateExperimentDialog({
         setErrorMsg(`完了コードは${COMPLETION_CODE_MIN}〜${COMPLETION_CODE_MAX}文字で入力してください。`, 'code')
         return
       }
+    }
+
+    if (!(mode === 'online' && !isLongTerm) && !rewardType) {
+      setErrorMsg('謝礼の種類を選択してください。', 'reward')
+      return
+    }
+
+    if (!realNameChoice) {
+      setErrorMsg('参加者の本名が必要かどうかを選んでください。', 'realName')
+      return
     }
 
     if (mode === 'in-person') {
@@ -1029,6 +1094,11 @@ export function CreateExperimentDialog({
         return
       }
       const changes = findTimeChanges(nextSlots, originalSlots, bookings)
+      const removed = originalSlots.filter((o) => !nextSlots.some((s) => s.id === o.id))
+      if (removed.length > 0) {
+        setRemovedSlots({ times: removed.map((o) => o.time), changes })
+        return
+      }
       if (changes.length > 0) {
         setTimeChanges(changes)
         return
@@ -1731,7 +1801,8 @@ export function CreateExperimentDialog({
                       <Input
                         type="number"
                         required
-                        min={mode === 'online' ? '1' : '5'}
+                        min="1"
+                        placeholder="下から選ぶか入力"
                         value={durationMins}
                         onChange={(e) => handleDurationChange(e.target.value)}
                         className="text-xs h-10 font-bold"
@@ -1879,139 +1950,146 @@ export function CreateExperimentDialog({
                       </div>
                       {fieldError('slots')}
 
-                      {/* 新規スロット作成ビルダー */}
-                      <div className="p-4 rounded-xl border border-primary/25 bg-primary/5 space-y-4 text-xs">
-                        <p className="font-bold text-foreground flex items-center gap-1.5 text-xs">
-                          <Plus className="size-4 text-primary" />
-                          <span>新しい日時枠を追加</span>
+                      {!(parseInt(durationMins, 10) > 0) && (
+                        <p className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
+                          先に上の「所要時間」を選ぶと、日時枠を追加できます。
                         </p>
+                      )}
+                      <div className={parseInt(durationMins, 10) > 0 ? '' : 'hidden'}>
 
-                        <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-muted/60">
-                          {[false, true].map((bulk) => (
-                            <button
-                              key={String(bulk)}
-                              type="button"
-                              aria-pressed={isBulkAdd === bulk}
-                              onClick={() => setIsBulkAdd(bulk)}
-                              className={`py-1.5 rounded-md text-[11px] font-bold transition-all ${isBulkAdd === bulk
-                                ? 'bg-background text-foreground shadow-xs'
-                                : 'text-muted-foreground'
-                                }`}
-                            >
-                              {bulk ? 'まとめて作る' : '1枠ずつ'}
-                            </button>
-                          ))}
-                        </div>
+                        <div className="p-4 rounded-xl border border-primary/25 bg-primary/5 space-y-4 text-xs">
+                          <p className="font-bold text-foreground flex items-center gap-1.5 text-xs">
+                            <Plus className="size-4 text-primary" />
+                            <span>新しい日時枠を追加</span>
+                          </p>
 
-                        {/* 切り替えても選んだ内容が消えないように、両方を残して隠す */}
-                        <div className={isBulkAdd ? '' : 'hidden'}>
-                          <BulkSlotBuilder
-                            duration={parseInt(durationMins, 10) || 30}
-                            breakMins={breakMins}
-                            onBreakChange={setBreakMins}
-                            capacity={newSlotCapacity}
-                            onCapacityChange={setNewSlotCapacity}
-                            anchor={slotAnchor}
-                            existingTimes={slots.map((s) => s.time)}
-                            isTotalFixed={isTotalManuallyEdited}
-                            onAdd={handleBulkAdd}
-                          />
-                        </div>
-
-                        <div className={isBulkAdd ? 'hidden' : 'space-y-4'}>
-                          <div className="grid grid-cols-2 md:grid-cols-12 gap-3.5 items-end">
-                            <div className="space-y-1.5 col-span-2 md:col-span-7">
-                              <Label className="text-[11px] text-muted-foreground font-medium">
-                                日付選択 (年/月/日)
-                              </Label>
-                              <SegmentedDatePicker
-                                value={newSlotDate}
-                                onChange={(val) => setNewSlotDate(val)}
-                              />
-                            </div>
-
-                            <div className="space-y-1.5 col-span-2 md:col-span-5">
-                              <Label className="text-[11px] text-muted-foreground font-medium">
-                                開始時刻 (所要時間: {durationMins}分)
-                              </Label>
-                              <AnalogTimePicker
-                                value={newSlotStartTime}
-                                onChange={(val) => setNewSlotStartTime(val)}
-                              />
-                            </div>
-
-                            <div className="space-y-1.5 md:col-span-6">
-                              <Label className="text-[11px] text-muted-foreground font-medium">定員（名）</Label>
-                              <Input
-                                type="number"
-                                min="1"
-                                value={newSlotCapacity}
-                                onChange={(e) => setNewSlotCapacity(parseInt(e.target.value) || 1)}
-                                className="text-xs bg-background font-bold h-10 text-center"
-                              />
-                            </div>
-
-                            <div className="space-y-1.5 md:col-span-6">
-                              <Label className="text-[11px] text-muted-foreground font-medium">休憩（分）</Label>
-                              <Input
-                                type="number"
-                                min="0"
-                                value={breakMins}
-                                onChange={(e) => setBreakMins(Math.max(0, parseInt(e.target.value) || 0))}
-                                className="text-xs bg-background font-bold h-10 text-center"
-                              />
-                            </div>
+                          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-muted/60">
+                            {[false, true].map((bulk) => (
+                              <button
+                                key={String(bulk)}
+                                type="button"
+                                aria-pressed={isBulkAdd === bulk}
+                                onClick={() => setIsBulkAdd(bulk)}
+                                className={`py-1.5 rounded-md text-[11px] font-bold transition-all ${isBulkAdd === bulk
+                                  ? 'bg-background text-foreground shadow-xs'
+                                  : 'text-muted-foreground'
+                                  }`}
+                              >
+                                {bulk ? 'まとめて作る' : '1枠ずつ'}
+                              </button>
+                            ))}
                           </div>
 
-                          {generatedSlotTimeString && (
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-primary/15">
-                              <div className="space-y-0.5">
-                                <span className="text-[10px] text-muted-foreground block font-medium">
-                                  追加される枠のプレビュー:
-                                </span>
-                                <span className="font-mono font-bold text-primary text-xs tracking-wide">
-                                  {generatedSlotTimeString}（定員: {newSlotCapacity}名）
-                                </span>
-                              </div>
+                          {/* 切り替えても選んだ内容が消えないように、両方を残して隠す */}
+                          <div className={isBulkAdd ? '' : 'hidden'}>
+                            <BulkSlotBuilder
+                              duration={parseInt(durationMins, 10) || 30}
+                              breakMins={breakMins}
+                              onBreakChange={setBreakMins}
+                              capacity={newSlotCapacity}
+                              onCapacityChange={setNewSlotCapacity}
+                              anchor={slotAnchor}
+                              existingTimes={slots.map((s) => s.time)}
+                              isTotalFixed={isTotalManuallyEdited}
+                              onAdd={handleBulkAdd}
+                            />
+                          </div>
 
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={handleAddNewSlot}
-                                disabled={isDuplicateDetected && !allowDuplicateSlot}
-                                className="h-8 text-xs font-bold gap-1 bg-primary text-primary-foreground shrink-0 self-end sm:self-auto px-4"
-                              >
-                                <Plus className="size-3.5" />
-                                <span>この枠を追加</span>
-                              </Button>
-                            </div>
-                          )}
-
-                          {isDuplicateDetected && (
-                            <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 space-y-1.5 animate-in fade-in">
-                              <div className="flex items-center gap-1.5 font-bold">
-                                <AlertTriangle className="size-4 shrink-0" />
-                                <span>同じ日時の枠が既に存在します</span>
-                              </div>
-                              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                                同一日時に複数の並行ブースを設ける場合のみ、下の確認にチェックを入れて追加してください。
-                              </p>
-                              <label className="flex items-center gap-2 pt-0.5 cursor-pointer text-xs text-foreground font-semibold">
-                                <input
-                                  type="checkbox"
-                                  checked={allowDuplicateSlot}
-                                  onChange={(e) => setAllowDuplicateSlot(e.target.checked)}
-                                  className="rounded border-input size-4"
+                          <div className={isBulkAdd ? 'hidden' : 'space-y-4'}>
+                            <div className="grid grid-cols-2 md:grid-cols-12 gap-3.5 items-end">
+                              <div className="space-y-1.5 col-span-2 md:col-span-7">
+                                <Label className="text-[11px] text-muted-foreground font-medium">
+                                  日付選択 (年/月/日)
+                                </Label>
+                                <SegmentedDatePicker
+                                  value={newSlotDate}
+                                  onChange={(val) => setNewSlotDate(val)}
                                 />
-                                <span>同じ日時の枠を追加することを承認する</span>
-                              </label>
+                              </div>
+
+                              <div className="space-y-1.5 col-span-2 md:col-span-5">
+                                <Label className="text-[11px] text-muted-foreground font-medium">
+                                  開始時刻 (所要時間: {durationMins}分)
+                                </Label>
+                                <AnalogTimePicker
+                                  value={newSlotStartTime}
+                                  onChange={(val) => setNewSlotStartTime(val)}
+                                />
+                              </div>
+
+                              <div className="space-y-1.5 md:col-span-6">
+                                <Label className="text-[11px] text-muted-foreground font-medium">定員（名）</Label>
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  value={newSlotCapacity}
+                                  onChange={(e) => setNewSlotCapacity(parseInt(e.target.value) || 1)}
+                                  className="text-xs bg-background font-bold h-10 text-center"
+                                />
+                              </div>
+
+                              <div className="space-y-1.5 md:col-span-6">
+                                <Label className="text-[11px] text-muted-foreground font-medium">休憩（分）</Label>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  value={breakMins}
+                                  onChange={(e) => setBreakMins(Math.max(0, parseInt(e.target.value) || 0))}
+                                  className="text-xs bg-background font-bold h-10 text-center"
+                                />
+                              </div>
                             </div>
-                          )}
+
+                            {generatedSlotTimeString && (
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-primary/15">
+                                <div className="space-y-0.5">
+                                  <span className="text-[10px] text-muted-foreground block font-medium">
+                                    追加される枠のプレビュー:
+                                  </span>
+                                  <span className="font-mono font-bold text-primary text-xs tracking-wide">
+                                    {generatedSlotTimeString}（定員: {newSlotCapacity}名）
+                                  </span>
+                                </div>
+
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={handleAddNewSlot}
+                                  disabled={isDuplicateDetected && !allowDuplicateSlot}
+                                  className="h-8 text-xs font-bold gap-1 bg-primary text-primary-foreground shrink-0 self-end sm:self-auto px-4"
+                                >
+                                  <Plus className="size-3.5" />
+                                  <span>この枠を追加</span>
+                                </Button>
+                              </div>
+                            )}
+
+                            {isDuplicateDetected && (
+                              <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 space-y-1.5 animate-in fade-in">
+                                <div className="flex items-center gap-1.5 font-bold">
+                                  <AlertTriangle className="size-4 shrink-0" />
+                                  <span>同じ日時の枠が既に存在します</span>
+                                </div>
+                                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                                  同一日時に複数の並行ブースを設ける場合のみ、下の確認にチェックを入れて追加してください。
+                                </p>
+                                <label className="flex items-center gap-2 pt-0.5 cursor-pointer text-xs text-foreground font-semibold">
+                                  <input
+                                    type="checkbox"
+                                    checked={allowDuplicateSlot}
+                                    onChange={(e) => setAllowDuplicateSlot(e.target.checked)}
+                                    className="rounded border-input size-4"
+                                  />
+                                  <span>同じ日時の枠を追加することを承認する</span>
+                                </label>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
 
                       {/* 追加した日時枠 */}
-                      <div className="space-y-2 pt-1">
+                      <div className={slots.length === 0 && !(parseInt(durationMins, 10) > 0) ? 'hidden' : 'space-y-2 pt-1'}>
                         <Label className="text-[11px] text-muted-foreground font-medium">
                           追加した日時枠
                         </Label>
@@ -2215,8 +2293,9 @@ export function CreateExperimentDialog({
                           }}
                           className="w-full h-10 rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring font-medium"
                         >
+                          <option value="" disabled>選択してください</option>
                           {REWARD_OPTIONS.map((opt) => (
-                            <option key={opt} value={opt}>
+                            <option key={opt} value={opt} disabled={!isRewardSelectable(opt)}>
                               {opt}
                             </option>
                           ))}
@@ -2252,6 +2331,11 @@ export function CreateExperimentDialog({
                           />
                         </div>
                       )}
+                      {mode === 'online' && (
+                        <p className="sm:col-span-2 text-[11px] text-muted-foreground">
+                          オンラインは現在「謝礼なし」の募集のみ受け付けています。ギフト券や現金などの謝礼は、今後対応する予定です。
+                        </p>
+                      )}
                       <div className="sm:col-span-2">{fieldError('reward')}</div>
                     </div>
                   )}
@@ -2272,6 +2356,60 @@ export function CreateExperimentDialog({
                       onChange={(v) => setFilterPriorKnowledge(v === 'deny')}
                     />
                   </SettingRow>
+
+                  <div id="cx-realName" className="space-y-1.5">
+                    <div className="p-3 rounded-lg border bg-background space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <p className="font-bold text-foreground">参加者の本名 *</p>
+                          <p className="text-[11px] text-muted-foreground leading-snug">
+                            {!realNameChoice
+                              ? '本人確認などで本名が必要かを選んでください。'
+                              : needsRealName
+                                ? '漢字などとローマ字の本名を入力してもらいます。'
+                                : '本名は集めず、参加者が入力した表示名を名簿に載せます。メールアドレスは表示されます。'}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          {(['yes', 'no'] as const).map((value) => (
+                            <button
+                              key={value}
+                              type="button"
+                              aria-pressed={realNameChoice === value}
+                              onClick={() => setRealNameChoice(value)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${realNameChoice === value
+                                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                                : 'bg-muted/60 text-muted-foreground border-border hover:bg-muted'
+                                }`}
+                            >
+                              {value === 'yes' ? '必要' : '不要'}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {needsRealName && (
+                        <div className="space-y-1">
+                          <label htmlFor="real-name-reason" className="text-[11px] text-muted-foreground">
+                            本名が必要な理由（参加者に表示します）
+                          </label>
+                          <Input
+                            id="real-name-reason"
+                            value={realNameReason}
+                            maxLength={MAX_REAL_NAME_REASON}
+                            placeholder={DEFAULT_REAL_NAME_REASON}
+                            onChange={(e) => setRealNameReason(e.target.value)}
+                            className="text-xs"
+                          />
+                        </div>
+                      )}
+                      {needsRealName && isEditing && !requiresRealName(initialData) && (
+                        <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                          すでに予約している人の本名は集まりません。必要な場合は直接確認してください。
+                        </p>
+                      )}
+                    </div>
+                    {fieldError('realName')}
+                  </div>
 
                   <div className="rounded-xl border bg-card overflow-hidden text-xs">
                     <button
@@ -2342,55 +2480,6 @@ export function CreateExperimentDialog({
                             })}
                           </div>
                         </SettingRow>
-
-                        <div className="p-3 rounded-lg border bg-background space-y-2.5 text-xs">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="space-y-0.5">
-                              <p className="font-bold text-foreground">参加者の本名</p>
-                              <p className="text-[11px] text-muted-foreground leading-snug">
-                                {needsRealName
-                                  ? '漢字などとローマ字の本名を入力してもらいます。'
-                                  : '本名は集めず、参加者が入力した表示名を名簿に載せます。メールアドレスは表示されます。'}
-                              </p>
-                            </div>
-                            <div className="flex shrink-0 gap-1">
-                              {(['yes', 'no'] as const).map((value) => (
-                                <button
-                                  key={value}
-                                  type="button"
-                                  aria-pressed={needsRealName === (value === 'yes')}
-                                  onClick={() => setRealNameChoice(value)}
-                                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${needsRealName === (value === 'yes')
-                                    ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                    : 'bg-muted/60 text-muted-foreground border-border hover:bg-muted'
-                                    }`}
-                                >
-                                  {value === 'yes' ? '必要' : '不要'}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                          {needsRealName && (
-                            <div className="space-y-1">
-                              <label htmlFor="real-name-reason" className="text-[11px] text-muted-foreground">
-                                本名が必要な理由（参加者に表示します）
-                              </label>
-                              <Input
-                                id="real-name-reason"
-                                value={realNameReason}
-                                maxLength={MAX_REAL_NAME_REASON}
-                                placeholder={DEFAULT_REAL_NAME_REASON}
-                                onChange={(e) => setRealNameReason(e.target.value)}
-                                className="text-xs"
-                              />
-                            </div>
-                          )}
-                          {needsRealName && isEditing && !requiresRealName(initialData) && (
-                            <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                              すでに予約している人の本名は集まりません。必要な場合は直接確認してください。
-                            </p>
-                          )}
-                        </div>
 
                         <div className="p-4 pt-1 border-t space-y-4 bg-muted/10 animate-in fade-in duration-200">
                           <div className="space-y-2.5">
@@ -2555,15 +2644,32 @@ export function CreateExperimentDialog({
                       </div>
                     )
                   )}
-                  <div className="flex items-center justify-end gap-2.5 pt-3 border-t">
+                  <div
+                    className={
+                      isDirty
+                        ? 'sticky -bottom-5 sm:-bottom-7 z-20 flex flex-wrap items-center justify-end gap-2.5 rounded-xl border border-amber-500/50 bg-popover p-3 shadow-lg'
+                        : 'flex items-center justify-end gap-2.5 pt-3 border-t'
+                    }
+                  >
+                    {isDirty && (
+                      <p className="mr-auto text-xs font-bold text-foreground">
+                        保存していない変更があります
+                        {deletedSlotCount > 0 && (
+                          <span className="block text-[11px] text-amber-600 dark:text-amber-400">
+                            日時枠を{deletedSlotCount}件削除します
+                          </span>
+                        )}
+                      </p>
+                    )}
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => requestClose(false)}
+                      onClick={isDirty ? handleRevert : () => requestClose(false)}
+                      disabled={isDirty && (loading || uploadingImages)}
                       className="text-xs h-9 px-4"
                     >
-                      キャンセル
+                      {isDirty ? '元に戻す' : 'キャンセル'}
                     </Button>
                     <Button
                       type="submit"
@@ -2620,86 +2726,121 @@ export function CreateExperimentDialog({
             </div>
           </DialogContent>
         </Dialog>
-      </Dialog>
 
-      {/* 推奨事前知識フィルターOFF時の確認ダイアログ */}
-      <Dialog open={timeChanges !== null} onOpenChange={(o) => !o && setTimeChanges(null)}>
-        <DialogContent className="max-w-md sm:max-w-md p-6 space-y-4">
-          <DialogHeader className="space-y-2">
-            <DialogTitle className="text-base font-bold">予約の時刻も変更します</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-              保存すると、対象の参加者にメールで知らせます。参加者がGoogleカレンダーなどに追加済みの予定は自動では変わりません。
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="space-y-2 text-xs max-h-[40dvh] overflow-y-auto">
-            {timeChanges?.map((c) => (
-              <li key={`${c.from}→${c.to}`} className="rounded-lg border p-2.5 space-y-0.5">
-                <p className="text-muted-foreground line-through">{c.from}</p>
-                <p className="font-bold text-foreground">
-                  → {c.to}（{c.ids.length}名）
-                </p>
-              </li>
-            ))}
-          </ul>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setTimeChanges(null)}>
-              戻る
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                setTimeChanges(null)
-                confirmAndSubmit()
-              }}
-            >
-              変更して保存
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={confirmWarningOpen} onOpenChange={setConfirmWarningOpen}>
-        <DialogContent className="max-w-md sm:max-w-md p-6 space-y-4">
-          <DialogHeader className="space-y-2">
-            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
-              <AlertTriangle className="size-5" />
-              <DialogTitle className="text-base font-bold">
-                事前知識フィルターの設定をおすすめします
-              </DialogTitle>
+        {/* 保存前の確認ダイアログ（親の「枠外クリック」扱いにならないよう入れ子にする） */}
+        <Dialog open={timeChanges !== null} onOpenChange={(o) => !o && setTimeChanges(null)}>
+          <DialogContent className="max-w-md sm:max-w-md p-6 space-y-4">
+            <DialogHeader className="space-y-2">
+              <DialogTitle className="text-base font-bold">予約の時刻も変更します</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+                保存すると、対象の参加者にメールで知らせます。参加者がGoogleカレンダーなどに追加済みの予定は自動では変わりません。
+              </DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-2 text-xs max-h-[40dvh] overflow-y-auto">
+              {timeChanges?.map((c) => (
+                <li key={`${c.from}→${c.to}`} className="rounded-lg border p-2.5 space-y-0.5">
+                  <p className="text-muted-foreground line-through">{c.from}</p>
+                  <p className="font-bold text-foreground">
+                    → {c.to}（{c.ids.length}名）
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setTimeChanges(null)}>
+                戻る
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setTimeChanges(null)
+                  confirmAndSubmit()
+                }}
+              >
+                変更して保存
+              </Button>
             </div>
-            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-              「事前知識がある人の参加」が「参加できる」になっています。実験結果に予期せぬバイアスが生じるリスクがあります。
-            </DialogDescription>
-          </DialogHeader>
+          </DialogContent>
+        </Dialog>
 
-          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
-            研究の仮説や実験手順をすでに知っている被験者が参加すると、学術データの妥当性が損なわれる場合があります。設定しておくことを推奨します。
-          </div>
+        <Dialog open={removedSlots !== null} onOpenChange={(o) => !o && setRemovedSlots(null)}>
+          <DialogContent className="max-w-md sm:max-w-md p-6 space-y-4">
+            <DialogHeader className="space-y-2">
+              <DialogTitle className="text-base font-bold">日時枠を削除しますか？</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+                保存すると、次の枠は募集からなくなります。
+              </DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-2 text-xs max-h-[40dvh] overflow-y-auto">
+              {removedSlots?.times.map((time, idx) => (
+                <li key={`${time}-${idx}`} className="rounded-lg border p-2.5 font-bold text-foreground">
+                  {time}
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setRemovedSlots(null)}>
+                戻る
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  const changes = removedSlots?.changes ?? []
+                  setRemovedSlots(null)
+                  if (changes.length > 0) setTimeChanges(changes)
+                  else confirmAndSubmit()
+                }}
+              >
+                削除して保存
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setFilterPriorKnowledge(true)
-                setConfirmWarningOpen(false)
-              }}
-              className="text-xs font-bold"
-            >
-              「遠慮してもらう」にする（推奨）
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={executeSubmit}
-              className="text-xs text-muted-foreground hover:text-foreground bg-muted hover:bg-muted/80"
-            >
-              このまま公開する
-            </Button>
-          </div>
-        </DialogContent>
+        <Dialog open={confirmWarningOpen} onOpenChange={setConfirmWarningOpen}>
+          <DialogContent className="max-w-md sm:max-w-md p-6 space-y-4">
+            <DialogHeader className="space-y-2">
+              <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="size-5" />
+                <DialogTitle className="text-base font-bold">
+                  事前知識フィルターの設定をおすすめします
+                </DialogTitle>
+              </div>
+              <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+                「事前知識がある人の参加」が「参加できる」になっています。実験結果に予期せぬバイアスが生じるリスクがあります。
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
+              研究の仮説や実験手順をすでに知っている被験者が参加すると、学術データの妥当性が損なわれる場合があります。設定しておくことを推奨します。
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setFilterPriorKnowledge(true)
+                  setConfirmWarningOpen(false)
+                }}
+                className="text-xs font-bold"
+              >
+                「遠慮してもらう」にする（推奨）
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={executeSubmit}
+                className="text-xs text-muted-foreground hover:text-foreground bg-muted hover:bg-muted/80"
+              >
+                このまま公開する
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </Dialog>
     </>
   )

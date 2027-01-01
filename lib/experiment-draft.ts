@@ -30,7 +30,7 @@ export interface ExperimentDraft {
   onlineClosingDate: string
   allowMultipleSlots: boolean
   requiredBadges: BadgeId[]
-  /** '' は募集の形式に合わせた初期値 */
+  /** '' は未選択 */
   realNameChoice: string
   /** '' は定型文 */
   realNameReason: string
@@ -58,8 +58,8 @@ export const BLANK_DRAFT: ExperimentDraft = {
   categories: [],
   imagePaths: [],
   location: '',
-  durationMins: '30',
-  rewardType: '謝礼なし',
+  durationMins: '',
+  rewardType: '',
   customRewardType: '',
   rewardAmount: '0',
   description: '',
@@ -118,6 +118,12 @@ function sanitizeDraft(value: any): ExperimentDraft | null {
   draft.imagePaths = resolveImagePaths(draft.imagePaths)
   draft.customQualifications = draft.customQualifications.filter((q: unknown) => typeof q === 'string')
   draft.slots = draft.slots.filter((s: any) => s && typeof s.time === 'string')
+  // オンラインは今は「謝礼なし」だけなので、下書きのほかの謝礼は選び直してもらう
+  if (draft.mode === 'online' && draft.rewardType !== '謝礼なし') {
+    draft.rewardType = ''
+    draft.customRewardType = ''
+    draft.rewardAmount = '0'
+  }
   return draft
 }
 
