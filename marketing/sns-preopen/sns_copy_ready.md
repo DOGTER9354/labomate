@@ -138,14 +138,14 @@ CoLabo is a student project at Keio SFC, not an official university service.
 
 ### 投稿2 アプリ画面のプレビュー
 
-- 画像：1枚目 `images/ig_02_preview_cover.png`、2〜4枚目は下の撮影ガイドのスクショ
+- 画像（この順で4枚）：`ig_02_preview_cover.png` → `ig_02_slide2_explore.png` → `ig_02_slide3_detail.png` → `ig_02_slide4_manage.png`
 
 ```ig_post_2 1-2200
 テスト稼働中のCoLaboの画面をご紹介します。
 
-・2枚目「探す」：募集中の実験やアンケートの一覧です。キーワードや条件で絞り込めます
-・3枚目「予約する」：内容、場所、参加条件を確かめて、都合のよい日時枠を選びます
-・4枚目「募集する」：自分の募集を一覧で確認し、編集や参加者の管理ができます
+・2枚目「探す」：参加予定のカレンダーと、対面・オンラインの募集をひとつの画面で見られます
+・3枚目「確かめる」：募集を開くと、目的ややることを参加する前に読めます
+・4枚目「募集する」：新しい募集の作成と、公開中の募集の編集や名簿の確認ができます
 
 「ここが分かりにくい」「こんな機能がほしい」など、感想をコメントやDMで教えていただけるとうれしいです。
 
@@ -154,9 +154,9 @@ CoLabo is a student project at Keio SFC, not an official university service.
 - - -
 [English]
 A first look inside CoLabo, now in testing.
-Slide 2: browse and search studies
-Slide 3: check the details and pick a time slot
-Slide 4: manage the studies you post
+Slide 2: see your schedule and open studies in one place
+Slide 3: read the details before you join
+Slide 4: post and manage your studies
 
 Tell us what you think in the comments or by DM. CoLabo is a student project at Keio SFC, not an official university service.
 
@@ -193,14 +193,16 @@ CoLabo is a student project at Keio SFC, not an official university service.
 #CoLabo #慶應SFC #SFC #学生団体 #メンバー募集
 ```
 
-## 4. 実機スクショ撮影ガイド（Instagram 投稿2）
+## 4. 実機スクショ撮影ガイド（撮り直すとき用）
+
+投稿2の画像は作成済みです。差し替えるときは、`assets/screen_*.jpg` を入れ替えて `node render.mjs` を実行します。
 
 ### 撮る画面と順番
 
 | 枚目 | 画面 | 映すもの |
 |---|---|---|
 | 2 | 「探す」（`/`） | 「すべて／対面／オンライン」のタブ、検索欄、募集カード1〜2枚 |
-| 3 | 募集カードを押した詳細 | タイトル、場所、所要時間、日時枠を選ぶところ |
+| 3 | 募集カードを押した詳細 | タイトルと概要。「慶應義塾大学 認証済み」のバッジは、大学公認と誤解されないよう入れない |
 | 4 | 「募集」（`/manage`） | 自分の募集カードと「編集」「名簿・枠確認」ボタン |
 
 ### Labo Coin 関連で隠す場所

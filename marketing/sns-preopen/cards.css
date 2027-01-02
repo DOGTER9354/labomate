@@ -81,3 +81,11 @@ footer > .en { grid-column: 1 / -1; }
 .x footer { padding-top: 18px; font-size: 18px; }
 .x footer .en { font-size: 15px; }
 .x footer b .en { font-size: 14px; }
+
+/* 投稿2の2〜4枚目：実機画面。下端は画面の続きが見えるように裁ち落とす */
+.screen .top { height: 430px; }
+.screen .head { bottom: auto; top: 64px; }
+.screen h1 { font-size: 72px; }
+.screen .head .en { font-size: 32px; }
+.screen .logo { position: absolute; right: 80px; top: 70px; width: 125px; height: 160px; background-size: 226px; background-position: -51px -30px; }
+.screen img { position: absolute; left: 130px; top: 360px; width: 820px; border-radius: 44px 44px 0 0; box-shadow: 0 0 0 2px var(--border), 0 20px 60px rgb(15 23 42 / 0.22); }

@@ -49,7 +49,11 @@ for (const card of await page.locator('.card').all()) {
       if (a.l < d.r && d.l < a.r && a.top < d.b && d.top < a.b) out.push(`重なり: ${a.t} / ${d.t}`)
     }))
     const body = el.querySelector('.body')
-    if (body.scrollHeight > body.clientHeight) out.push('本文の高さが超過')
+    for (const img of el.querySelectorAll('img')) {
+      if (!img.naturalWidth) out.push('画像を読み込めない: ' + img.src)
+      if (img.getBoundingClientRect().bottom < c.bottom) out.push('実機画面の高さが足りない: ' + img.src)
+    }
+    if (body && body.scrollHeight > body.clientHeight) out.push('本文の高さが超過')
     return out
   })
   const text = await card.innerText()
