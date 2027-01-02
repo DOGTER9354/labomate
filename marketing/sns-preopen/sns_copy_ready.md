@@ -20,6 +20,8 @@
 
 URLは「ウェブサイト」欄に入れます：`https://app.colabohub.com`
 
+ヘッダー画像：`images/x_header.png`（1500×500）
+
 ### Instagram（150字以内）
 
 ```ig_profile 1-150

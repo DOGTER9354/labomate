@@ -89,3 +89,12 @@ footer > .en { grid-column: 1 / -1; }
 .screen .head .en { font-size: 32px; }
 .screen .logo { position: absolute; right: 80px; top: 70px; width: 125px; height: 160px; background-size: 226px; background-position: -51px -30px; }
 .screen img { position: absolute; left: 130px; top: 360px; width: 820px; border-radius: 44px 44px 0 0; box-shadow: 0 0 0 2px var(--border), 0 20px 60px rgb(15 23 42 / 0.22); }
+
+/* X のヘッダー。左下はアイコン、左上は戻るボタンが重なるので、文字は中央寄りに置く */
+.header { width: 1500px; height: 500px; }
+.header .top { width: 100%; }
+.header .head { left: 385px; top: 112px; }
+.header h1 { font-size: 62px; line-height: 1.32; }
+.header .head .en { font-size: 25px; margin-top: 16px; }
+.header .note { font-size: 20px; margin-top: 22px; color: var(--mint); font-weight: 500; white-space: nowrap; }
+.header img { position: absolute; left: 1075px; top: 144px; width: 350px; border-radius: 24px 24px 0 0; box-shadow: 0 12px 40px rgb(0 0 0 / 0.5); }
