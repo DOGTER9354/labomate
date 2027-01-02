@@ -110,11 +110,17 @@ const contentColumns = (p: PublicProfile) => ({
   updated_at: new Date().toISOString(),
 })
 
+/** 保存したことをトップバーに知らせる（detail: { userId, avatarPath }） */
+export const PROFILE_SAVED_EVENT = 'colabo:profile-saved'
+
 export async function savePublicProfile(userId: string, profile: PublicProfile): Promise<void> {
   const { error } = await supabase
     .from('public_profiles')
     .upsert({ id: userId, ...contentColumns(profile) })
   if (error) throw error
+  window.dispatchEvent(
+    new CustomEvent(PROFILE_SAVED_EVENT, { detail: { userId, avatarPath: profile.avatarPath } })
+  )
 }
 
 /** 学年が今も正しいと本人が確認した */

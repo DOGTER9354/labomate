@@ -12,6 +12,11 @@ import type { FilterId } from '@/lib/experiments'
 import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
 import { SHOW_INSTALL_EVENT } from '@/components/labomate/pwa-install-banner'
+import { ProfileAvatar } from '@/components/labomate/public-profile-view'
+import { fetchPublicProfile, PROFILE_SAVED_EVENT } from '@/lib/public-profile'
+
+// 画面を切り替えるたびにアイコンが一瞬消えないように、最後に読んだものを覚えておく
+let lastAvatar: { userId: string; path: string | null } | null = null
 
 interface TopNavProps {
   query?: string
@@ -31,6 +36,7 @@ export function TopNav({
   const { user } = useAuth()
 
   const [laboCoins, setLaboCoins] = useState<number>(0)
+  const [avatar, setAvatar] = useState(lastAvatar)
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   // ホーム画面から開いている（追加済み）人には、追加ボタンを出さない
@@ -69,6 +75,34 @@ export function TopNav({
 
     fetchCoins()
   }, [user])
+
+  // マイページで設定したアイコン
+  useEffect(() => {
+    const userId = user?.id
+    if (!userId) return
+    let cancelled = false
+    const show = (path: string | null) => {
+      lastAvatar = { userId, path }
+      setAvatar(lastAvatar)
+    }
+    const handleSaved = (e: Event) => {
+      const detail = (e as CustomEvent).detail
+      if (detail?.userId !== userId) return
+      // 読み込み中だった古い内容で上書きしない
+      cancelled = true
+      show(detail.avatarPath)
+    }
+    window.addEventListener(PROFILE_SAVED_EVENT, handleSaved)
+    fetchPublicProfile(userId)
+      .then((profile) => {
+        if (!cancelled) show(profile?.avatarPath ?? null)
+      })
+      .catch((e) => console.warn('Failed to load avatar:', e))
+    return () => {
+      cancelled = true
+      window.removeEventListener(PROFILE_SAVED_EVENT, handleSaved)
+    }
+  }, [user?.id])
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -234,12 +268,14 @@ export function TopNav({
           {user ? (
             <Link
               href="/profile"
-              className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 border border-primary/30 text-primary font-bold text-xs hover:border-primary transition-colors"
-              title={user.email ?? 'プロフィール'}
+              className="flex shrink-0 rounded-full transition-opacity hover:opacity-80"
+              title={isJa ? 'マイページ' : 'My Page'}
+              aria-label={isJa ? 'マイページ' : 'My Page'}
             >
-              {user.user_metadata?.full_name
-                ? user.user_metadata.full_name.slice(0, 1)
-                : user.email?.slice(0, 1).toUpperCase() || <User className="size-3.5 sm:size-4" />}
+              <ProfileAvatar
+                path={avatar?.userId === user.id ? avatar.path : null}
+                className="size-7 sm:size-8"
+              />
             </Link>
           ) : (
             <Link href="/login" className="shrink-0">
