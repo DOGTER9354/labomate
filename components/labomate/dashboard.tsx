@@ -1091,7 +1091,7 @@ export function Dashboard() {
             <button
               type="button"
               onClick={() => setModeTab('all')}
-              className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-2.5 px-0.5 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all ${
                 modeTab === 'all'
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
@@ -1113,13 +1113,13 @@ export function Dashboard() {
             <button
               type="button"
               onClick={() => setModeTab('in-person')}
-              className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-2.5 px-0.5 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all ${
                 modeTab === 'in-person'
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
               }`}
             >
-              <Building2 className="size-3.5 sm:size-4 shrink-0" />
+              <Building2 className="size-3.5 sm:size-4 shrink-0 max-[419px]:hidden" />
               <span className="truncate">{isJa ? '対面' : 'In-Person'}</span>
               <Badge
                 variant="secondary"
@@ -1136,13 +1136,13 @@ export function Dashboard() {
             <button
               type="button"
               onClick={() => setModeTab('online')}
-              className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-2.5 px-0.5 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all ${
                 modeTab === 'online'
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
               }`}
             >
-              <Globe2 className="size-3.5 sm:size-4 shrink-0" />
+              <Globe2 className="size-3.5 sm:size-4 shrink-0 max-[419px]:hidden" />
               <span className="truncate">{isJa ? 'オンライン' : 'Online'}</span>
               <Badge
                 variant="secondary"

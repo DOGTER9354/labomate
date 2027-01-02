@@ -140,7 +140,7 @@ export function TopNav({
               title={isJa ? 'ホーム画面にアプリとして追加' : 'Add to Home Screen'}
               className="h-7 sm:h-8 px-1.5 sm:px-2.5 gap-1 text-[11px] sm:text-xs font-bold border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
             >
-              <Smartphone className="size-3 sm:size-3.5" />
+              <Smartphone className="size-3 sm:size-3.5 max-[399px]:hidden" />
               <span>{isJa ? '追加' : 'Add'}</span>
             </Button>
           )}
@@ -224,7 +224,7 @@ export function TopNav({
           <Link
             href="/shop"
             data-tour="coins"
-            className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full border bg-amber-500/10 border-amber-500/25 text-amber-500 hover:bg-amber-500/15 transition-colors font-bold text-[11px] sm:text-xs"
+            className="flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full border bg-amber-500/10 border-amber-500/25 text-amber-500 hover:bg-amber-500/15 transition-colors font-bold text-[11px] sm:text-xs"
           >
             <Coins className="size-3 sm:size-3.5 text-amber-500 shrink-0" />
             <span>{laboCoins} LC</span>
@@ -243,7 +243,7 @@ export function TopNav({
             </Link>
           ) : (
             <Link href="/login" className="shrink-0">
-              <Button size="sm" variant="outline" className="h-7 sm:h-8 px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold gap-1">
+              <Button size="sm" variant="outline" className="h-7 sm:h-8 px-1.5 sm:px-2.5 text-[11px] sm:text-xs font-bold gap-1">
                 <User className="size-3 sm:size-3.5" />
                 <span>{isJa ? 'ログイン' : 'Sign In'}</span>
               </Button>

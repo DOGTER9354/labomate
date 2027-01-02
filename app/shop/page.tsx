@@ -4,14 +4,11 @@ import { TopNav } from '@/components/labomate/top-nav'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Coins,
-  Sparkles,
   Rocket,
   Flame,
   CheckCircle2,
-  LogIn,
   AlertCircle,
   HelpCircle,
-  Clock,
   ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -19,7 +16,6 @@ import { Badge } from '@/components/ui/badge'
 import { useLanguage } from '@/lib/language-context'
 import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
-import { AuthGuardDialog } from '@/components/labomate/auth-guard-dialog'
 
 export default function ShopPage() {
   const { language } = useLanguage()
@@ -31,7 +27,6 @@ export default function ShopPage() {
   const [badgeCount, setBadgeCount] = useState<number>(0)
   const [loadingProfile, setLoadingProfile] = useState(false)
 
-  const [authGuardOpen, setAuthGuardOpen] = useState(false)
   const [message] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   // Supabase からプロファイルとウォレット残高を取得
@@ -84,80 +79,38 @@ export default function ShopPage() {
       <TopNav />
 
       <main className="mx-auto max-w-4xl px-4 py-6 sm:px-8 space-y-6">
-        {/* 交換停止中・準備中アナウンスバナー */}
-        <div className="p-4 rounded-2xl border border-primary/30 bg-primary/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
-          <div className="flex items-start gap-3">
-            <span className="p-2 rounded-xl bg-primary/20 text-primary shrink-0 mt-0.5">
-              <Clock className="size-4" />
-            </span>
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-foreground">
-                  {isJa ? 'ショップは現在ご利用いただけません' : 'The shop is not available yet'}
-                </span>
-                <Badge variant="secondary" className="text-[10px] bg-primary/20 text-primary border-primary/30 font-bold">
-                  準備中
-                </Badge>
-              </div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                {isJa
-                  ? 'アイテムの交換は、今後実装する予定です。使えるようになるまでお待ちください。'
-                  : 'Item exchange is coming in a future update.'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 未ログイン時バナー */}
-        {!user && (
-          <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="space-y-0.5">
-              <p className="font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                <Sparkles className="size-4" />
-                <span>未ログイン状態です</span>
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                アカウントにログインすると保有コインの確認やウォレット機能を利用できます。
-              </p>
-            </div>
-            <Button
-              size="sm"
-              onClick={() => setAuthGuardOpen(true)}
-              className="h-8 text-xs font-bold gap-1 bg-amber-500 hover:bg-amber-600 text-white shrink-0 self-start sm:self-auto"
-            >
-              <LogIn className="size-3.5" />
-              <span>ログインする</span>
-            </Button>
-          </div>
-        )}
-
-        {/* ヘッダーカード */}
+        {/* ヘッダーカード（準備中の案内もここにまとめる） */}
         <section className="rounded-2xl border bg-gradient-to-br from-amber-500/10 via-card to-card p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="flex size-7 items-center justify-center rounded-lg bg-amber-500 text-white font-bold">
                 <Coins className="size-4" />
               </span>
               <h1 className="text-base sm:text-lg font-bold text-foreground">
-                {isJa ? 'Labo Coin ショップ & ブースト' : 'Labo Coin Shop'}
+                {isJa ? 'Labo Coin ショップ' : 'Labo Coin Shop'}
               </h1>
+              <Badge variant="secondary" className="text-[10px] bg-primary/20 text-primary border-primary/30 font-bold">
+                {isJa ? '準備中' : 'Coming soon'}
+              </Badge>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               {isJa
-                ? '「Labo Coin」を使って、研究募集の露出を高めるブーストアイテムと交換できるショップを準備しています。'
-                : 'A shop for recruitment boost items is in the works.'}
+                ? 'Labo Coin を募集のブーストアイテムと交換できるショップを準備しています。まだ使えません。'
+                : 'A shop for recruitment boost items is in the works. It is not available yet.'}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 bg-card p-3 rounded-xl border shrink-0">
-            <Coins className="size-5 text-amber-500" />
-            <div>
-              <p className="text-[10px] text-muted-foreground">保有コイン</p>
-              <p className="text-base font-bold text-foreground leading-tight">
-                {loadingProfile ? '...' : `${laboCoins} LC`}
-              </p>
+          {user && (
+            <div className="flex items-center gap-2 bg-card p-3 rounded-xl border shrink-0">
+              <Coins className="size-5 text-amber-500" />
+              <div>
+                <p className="text-[10px] text-muted-foreground">保有コイン</p>
+                <p className="text-base font-bold text-foreground leading-tight">
+                  {loadingProfile ? '...' : `${laboCoins} LC`}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
         </section>
 
         {/* 通知メッセージ */}
@@ -271,12 +224,6 @@ export default function ShopPage() {
         </section>
       </main>
 
-      {/* ログインガードモーダル */}
-      <AuthGuardDialog
-        open={authGuardOpen}
-        onOpenChange={setAuthGuardOpen}
-        feature="coin"
-      />
     </div>
   )
 }

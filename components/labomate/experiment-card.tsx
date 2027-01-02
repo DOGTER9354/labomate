@@ -147,6 +147,16 @@ export function ExperimentCard({
           />
         )}
 
+        {/* 実験タイトル & 研究室 */}
+        <div className="space-y-1">
+          <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug line-clamp-2">
+            {experiment.title}
+          </h3>
+          <p className="text-xs text-muted-foreground truncate">
+            {expAny.labName || expAny.lab_name || expAny.department || '研究室'}
+          </p>
+        </div>
+
         {/* カード上部バッジ群 */}
         <div className="flex items-center justify-between gap-1.5 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -200,18 +210,14 @@ export function ExperimentCard({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {isUrgent && !isCompleted && !isProfileMismatched ? (
-              <Badge className="bg-rose-500/10 text-rose-500 border border-rose-500/20 text-[10px] px-1.5 py-0 font-bold flex items-center gap-0.5">
-                <Flame className="size-3" />
-                <span>残り{left}枠!</span>
-              </Badge>
-            ) : (
-              <span className="text-[11px] text-muted-foreground font-mono">
-                残り {left}枠
-              </span>
-            )}
-          </div>
+          {isUrgent && !isCompleted && !isProfileMismatched && (
+            <Badge className="bg-rose-500/10 text-rose-500 border border-rose-500/20 text-[10px] px-1.5 py-0 font-bold flex items-center gap-0.5 shrink-0">
+              <Flame className="size-3" />
+              <span>残り{left}枠!</span>
+            </Badge>
+          )}
+          {/* 満員のときは、ボタンを押す前にわかるように残す */}
+          {left <= 0 && <span className="text-[11px] text-muted-foreground font-mono shrink-0">残り 0枠</span>}
         </div>
 
         {/* 条件バッジ表示 */}
@@ -239,16 +245,6 @@ export function ExperimentCard({
             )}
           </div>
         )}
-
-        {/* 実験タイトル & 研究室 */}
-        <div className="space-y-1">
-          <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug line-clamp-2">
-            {experiment.title}
-          </h3>
-          <p className="text-xs text-muted-foreground truncate">
-            {expAny.labName || expAny.lab_name || expAny.department || '研究室'}
-          </p>
-        </div>
 
         {/* 所要時間・期間頻度・場所 */}
         <div className="space-y-1 text-xs text-muted-foreground">

@@ -145,7 +145,7 @@ export function SearchFilterPanel({
             type="search"
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            placeholder={isJa ? 'キーワード・研究室・場所・カテゴリで検索' : 'Search by keyword, lab, location, category'}
+            placeholder={isJa ? 'キーワードで検索' : 'Search by keyword'}
             aria-label={isJa ? '実験を検索' : 'Search studies'}
             className="h-10 rounded-full bg-muted/40 pl-9 pr-9 text-xs focus-visible:ring-1 [&::-webkit-search-cancel-button]:hidden"
           />
