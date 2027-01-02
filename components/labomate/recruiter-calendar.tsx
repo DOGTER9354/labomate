@@ -140,7 +140,7 @@ export function RecruiterCalendar({ events, onOpenRoster, onOpenListing }: Recru
       heading={isJa ? '募集カレンダー' : 'Recruitment Calendar'}
       legend={{
         inPerson: isJa ? '対面（応募のあるスロット）' : 'In-person (booked slots)',
-        online: isJa ? 'オンライン募集の締切' : 'Online closing date',
+        online: isJa ? 'オンライン募集の締切（準備中）' : 'Online closing date (coming soon)',
       }}
     />
   )
