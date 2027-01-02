@@ -62,6 +62,7 @@ import {
   type TimeChange,
 } from '@/lib/slot-booking-sync'
 import { notifyParticipants } from '@/lib/notify-participants'
+import { ResizableTextarea } from '@/components/labomate/resizable-textarea'
 import { ExperimentImagePicker } from '@/components/labomate/experiment-image-picker'
 import {
   BLANK_DRAFT,
@@ -1629,12 +1630,13 @@ export function CreateExperimentDialog({
                   {/* 実験概要・詳細説明 */}
                   <div className="space-y-1.5 text-xs">
                     <Label className="font-bold text-foreground">実験概要・詳細（任意）</Label>
-                    <textarea
+                    <ResizableTextarea
                       rows={3}
+                      aria-label="実験概要・詳細"
                       placeholder="実験の内容、使用環境（PC / Minecraft Java版など）、参加の流れなどを記載してください。"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      className="w-full rounded-md border border-input bg-background p-2.5 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring resize-none"
+                      className="w-full rounded-md border border-input bg-background p-2.5 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                     />
                   </div>
 
