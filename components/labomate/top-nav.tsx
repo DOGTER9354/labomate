@@ -6,7 +6,6 @@ import Image from 'next/image'
 import { Search, Coins, User, Sun, Moon, Laptop, Check } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { useLanguage } from '@/lib/language-context'
 import { useTheme, type ThemeMode } from '@/lib/theme-context'
 import type { FilterId } from '@/lib/experiments'
@@ -96,12 +95,6 @@ export function TopNav({
               <span className="font-extrabold text-sm sm:text-base tracking-tight text-foreground group-hover:text-primary transition-colors">
                 CoLabo
               </span>
-              <Badge
-                variant="secondary"
-                className="text-[8px] sm:text-[9px] px-1 sm:px-1.5 py-0 font-bold bg-primary/10 text-primary border border-primary/20 uppercase shrink-0"
-              >
-                SFC発
-              </Badge>
             </div>
             <span className="hidden sm:block text-[10px] text-muted-foreground leading-tight mt-0.5 truncate">
               {isJa ? '研究・プロジェクト共創プラットフォーム' : 'Research & Project Matching'}

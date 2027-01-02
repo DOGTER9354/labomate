@@ -42,7 +42,7 @@ export async function generateMetadata({
     // 自己紹介は、ログインなしの人に見える内容だけを使う
     const profile = await fetchVisibleProfile(id)
     const description =
-      bioSummary(profile?.bio ?? '') || 'SFC発の被験者募集＆プロジェクトマッチングプラットフォーム'
+      bioSummary(profile?.bio ?? '') || '被験者募集＆プロジェクトマッチングプラットフォーム'
     // 自分のフォルダの画像だけを使う
     const images = [
       data.avatar_path?.startsWith(`${id}/`)

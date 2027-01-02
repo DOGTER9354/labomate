@@ -1,6 +1,6 @@
 'use client'
 
-import { BackLink } from '@/components/labomate/back-link'
+import { TopNav } from '@/components/labomate/top-nav'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -287,12 +287,7 @@ export default function ManagePage() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground pb-24">
-      {/* 画面トップバー */}
-      <div className="border-b bg-card/40 backdrop-blur px-4 py-3 sm:px-8 sticky top-0 z-30">
-        <div className="mx-auto max-w-5xl flex items-center justify-between">
-          <BackLink className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium" />
-        </div>
-      </div>
+      <TopNav />
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-8 space-y-6">
         {/* ヘッダーカード */}

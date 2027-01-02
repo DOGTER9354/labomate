@@ -17,7 +17,7 @@ const inter = Inter({ subsets: ['latin'] })
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: 'CoLabo (コラボ) | 大学の研究・プロジェクト共創プラットフォーム',
-  description: 'SFC発の被験者募集＆プロジェクトメンバーマッチングプラットフォーム',
+  description: '被験者募集＆プロジェクトメンバーマッチングプラットフォーム',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: 'CoLabo (コラボ) | 大学の研究・プロジェクト共創プラットフォーム',
-    description: 'SFC発の被験者募集＆プロジェクトマッチングプラットフォーム',
+    description: '被験者募集＆プロジェクトマッチングプラットフォーム',
     url: SITE_URL,
     siteName: 'CoLabo',
     images: [

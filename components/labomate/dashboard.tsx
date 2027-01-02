@@ -1161,8 +1161,8 @@ export function Dashboard() {
             <ShieldCheck className="size-3.5 text-primary shrink-0 mt-0.5" />
             <span>
               {isJa
-                ? 'SFC発の被験者募集プラットフォーム（大学の公式サービスではありません）'
-                : 'A study recruitment platform from SFC (not an official university service)'}
+                ? '被験者募集プラットフォーム（大学の公式サービスではありません）'
+                : 'A study recruitment platform (not an official university service)'}
             </span>
           </p>
         </div>

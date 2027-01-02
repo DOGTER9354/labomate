@@ -1,6 +1,6 @@
 'use client'
 
-import { BackLink } from '@/components/labomate/back-link'
+import { TopNav } from '@/components/labomate/top-nav'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Coins,
@@ -81,17 +81,7 @@ export default function ShopPage() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground pb-24">
-      {/* 画面トップバー */}
-      <div className="border-b bg-card/40 backdrop-blur px-4 py-3 sm:px-8 sticky top-0 z-30">
-        <div className="mx-auto max-w-4xl flex items-center justify-between">
-          <BackLink className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium" />
-
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border bg-amber-500/10 border-amber-500/30 text-amber-500 font-bold text-xs">
-            <Coins className="size-3.5" />
-            <span>{loadingProfile ? '...' : `${laboCoins} Labo Coins`}</span>
-          </div>
-        </div>
-      </div>
+      <TopNav />
 
       <main className="mx-auto max-w-4xl px-4 py-6 sm:px-8 space-y-6">
         {/* 交換停止中・準備中アナウンスバナー */}

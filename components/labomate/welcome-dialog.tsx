@@ -52,7 +52,7 @@ export function WelcomeDialog({ open, onDismiss }: WelcomeDialogProps) {
               {isJa ? 'CoLaboへようこそ！' : 'Welcome to CoLabo!'}
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              {isJa ? 'SFC発の研究・プロジェクト共創プラットフォーム' : 'Research & project matching, started at SFC'}
+              {isJa ? '研究・プロジェクト共創プラットフォーム' : 'Research & project matching'}
             </p>
           </div>
         </div>

@@ -23,7 +23,7 @@ export async function generateMetadata({
   if (!data || !cover) return {}
 
   const title = `${data.title} | CoLabo`
-  const description = 'SFC発の被験者募集＆プロジェクトマッチングプラットフォーム'
+  const description = '被験者募集＆プロジェクトマッチングプラットフォーム'
   const images = [experimentImageUrl(cover)]
 
   // openGraph / twitter は丸ごと置き換わるので、共通の項目もここで指定する
