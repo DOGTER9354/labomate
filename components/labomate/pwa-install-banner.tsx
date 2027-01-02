@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 
 const DISMISS_STORAGE_KEY = 'colabo_pwa_banner_dismissed'
 
-/** マイページの上の「ホーム画面にアプリとして追加」から、閉じたあとでも案内を出すための合図 */
+/** トップバーの「追加」から、閉じたあとでも案内を出すための合図 */
 export const SHOW_INSTALL_EVENT = 'colabo:show-install'
 
 export function PwaInstallBanner() {

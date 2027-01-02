@@ -1,7 +1,6 @@
 'use client'
 
 import { TopNav } from '@/components/labomate/top-nav'
-import { SHOW_INSTALL_EVENT } from '@/components/labomate/pwa-install-banner'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -45,7 +44,6 @@ import {
   UserCheck,
   Scale,
   Type,
-  Smartphone,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -133,13 +131,6 @@ export default function ProfilePage() {
   const [selectedTab, setActiveTab] = useState<ActiveTab>('basic')
   // 未ログインの人は、タブを出さずにサポート（ガイド・規約・お問い合わせ）だけを見せる
   const activeTab: ActiveTab = isGuest ? 'support' : selectedTab
-  const [isStandaloneApp, setIsStandaloneApp] = useState(true)
-  useEffect(() => {
-    setIsStandaloneApp(
-      window.matchMedia('(display-mode: standalone)').matches ||
-        (window.navigator as any).standalone === true
-    )
-  }, [])
   const [isEditing, setIsEditing] = useState(false)
   const [authGuardOpen, setAuthGuardOpen] = useState(false)
   const [keioDialogOpen, setKeioDialogOpen] = useState(false)
@@ -662,18 +653,6 @@ export default function ProfilePage() {
             <CheckCircle2 className="size-4 shrink-0" />
             <span>{savedNotice}</span>
           </div>
-        )}
-
-        {!isStandaloneApp && (
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event(SHOW_INSTALL_EVENT))}
-            className="flex w-full items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 text-left text-xs font-bold text-foreground hover:bg-primary/10 transition-colors"
-          >
-            <Smartphone className="size-4 shrink-0 text-primary" />
-            <span className="flex-1">ホーム画面にアプリとして追加</span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
         )}
 
         {/* タブバー */}

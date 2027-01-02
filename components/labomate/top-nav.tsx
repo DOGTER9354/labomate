@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Search, Coins, User, Sun, Moon, Laptop, Check } from 'lucide-react'
+import { Search, Coins, User, Sun, Moon, Laptop, Check, Smartphone } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/language-context'
@@ -11,6 +11,7 @@ import { useTheme, type ThemeMode } from '@/lib/theme-context'
 import type { FilterId } from '@/lib/experiments'
 import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
+import { SHOW_INSTALL_EVENT } from '@/components/labomate/pwa-install-banner'
 
 interface TopNavProps {
   query?: string
@@ -32,6 +33,15 @@ export function TopNav({
   const [laboCoins, setLaboCoins] = useState<number>(0)
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  // ホーム画面から開いている（追加済み）人には、追加ボタンを出さない
+  const [canInstall, setCanInstall] = useState(false)
+
+  useEffect(() => {
+    setCanInstall(
+      !window.matchMedia('(display-mode: standalone)').matches &&
+        (window.navigator as any).standalone !== true
+    )
+  }, [])
 
   useEffect(() => {
     if (!user) {
@@ -90,7 +100,8 @@ export function TopNav({
               priority
             />
           </div>
-          <div className="flex flex-col min-w-0">
+          {/* 幅の狭い端末では、右のボタンと重ならないように文字を隠す（ロゴは残る） */}
+          <div className="flex flex-col min-w-0 max-[359px]:hidden">
             <div className="flex items-center gap-1 sm:gap-1.5 leading-none">
               <span className="font-extrabold text-sm sm:text-base tracking-tight text-foreground group-hover:text-primary transition-colors">
                 CoLabo
@@ -120,6 +131,20 @@ export function TopNav({
 
         {/* 右側：テーマ切替、言語切替、コイン、プロフィール/ログイン */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          {canInstall && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.dispatchEvent(new Event(SHOW_INSTALL_EVENT))}
+              aria-label={isJa ? 'ホーム画面にアプリとして追加' : 'Add to Home Screen'}
+              title={isJa ? 'ホーム画面にアプリとして追加' : 'Add to Home Screen'}
+              className="h-7 sm:h-8 px-1.5 sm:px-2.5 gap-1 text-[11px] sm:text-xs font-bold border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
+            >
+              <Smartphone className="size-3 sm:size-3.5" />
+              <span>{isJa ? '追加' : 'Add'}</span>
+            </Button>
+          )}
+
           {/* テーマ切替ポップアップ */}
           <div className="relative" ref={menuRef}>
             <Button
