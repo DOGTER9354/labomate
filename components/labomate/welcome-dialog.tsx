@@ -31,7 +31,7 @@ export function WelcomeDialog({ open, onDismiss }: WelcomeDialogProps) {
     },
     {
       icon: Coins,
-      text: isJa ? '参加するとLabo Coinがたまる' : 'Earn Labo Coins by participating',
+      text: isJa ? '参加でLabo Coinがたまる仕組みは準備中' : 'Labo Coin rewards are coming soon',
     },
   ]
 
@@ -68,8 +68,8 @@ export function WelcomeDialog({ open, onDismiss }: WelcomeDialogProps) {
 
         <p className="text-xs text-muted-foreground leading-relaxed">
           {isJa
-            ? 'ログインすると、予約やオンライン回答、コインの獲得ができます。ログイン後は使い方も案内します。'
-            : 'Sign in to book, answer surveys and earn coins. We will also show you around after you sign in.'}
+            ? 'ログインすると、予約やオンライン回答ができます。ログイン後は使い方も案内します。'
+            : 'Sign in to book and answer surveys. We will also show you around after you sign in.'}
         </p>
 
         <div className="flex flex-col gap-2 pt-1">

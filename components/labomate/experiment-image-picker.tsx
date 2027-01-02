@@ -47,7 +47,7 @@ export function ExperimentImagePicker({
 
   return (
     <div className="space-y-1.5 text-xs">
-      <Label className="font-bold text-foreground">
+      <Label className="block font-bold leading-relaxed text-foreground">
         画像
         <span className="font-normal text-muted-foreground">
           （任意・{MAX_IMAGES}枚まで。1枚目が表紙になります）

@@ -41,6 +41,7 @@ import {
   KeyRound,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { restoreConditions } from '@/lib/requirements'
 import {
   CATEGORIES,
   MAX_CATEGORIES,
@@ -485,24 +486,13 @@ export function CreateExperimentDialog({
       setRealNameChoice(requiresRealName(initialData) ? 'yes' : 'no')
       setRealNameReason(initialData.real_name_reason || '')
 
-      setFilterPriorKnowledge(Boolean(initialData.filter_prior_knowledge ?? false))
-      setFilterSameLab(Boolean(initialData.filter_same_lab ?? false))
-      setRequiredDominantHand(initialData.required_dominant_hand || 'any')
-      setRequiredVision(initialData.required_vision || 'any')
-      // 性別の条件は列がなく requirements の文字にだけ残るので、そこから戻す
-      setRequiredGender(
-        initialData.required_gender ||
-          (initialData.requirements?.includes('男性限定')
-            ? 'male'
-            : initialData.requirements?.includes('女性限定')
-              ? 'female'
-              : 'any')
-      )
-      setCustomQualifications(
-        Array.isArray(initialData.custom_qualifications)
-          ? initialData.custom_qualifications
-          : []
-      )
+      const conditions = restoreConditions(initialData.requirements)
+      setFilterPriorKnowledge(conditions.filterPriorKnowledge)
+      setFilterSameLab(conditions.filterSameLab)
+      setRequiredDominantHand(conditions.hand)
+      setRequiredVision(conditions.vision)
+      setRequiredGender(conditions.gender)
+      setCustomQualifications(conditions.custom)
 
       let parsedSlots: any[] = []
       if (Array.isArray(initialData.slots)) {
@@ -1158,8 +1148,6 @@ export function CreateExperimentDialog({
       if (requiredGender === 'female') generatedRequirements.push('女性限定')
       customQualifications.forEach((q) => generatedRequirements.push(q))
 
-      const finalClosingDate =
-        mode === 'online' && hasClosingDate && onlineClosingDate ? onlineClosingDate : null
       const parsedExpiryHours = parseInt(expiryHours, 10)
 
       // 継続オンライン実験は自動失効させないため 0（無制限）を保存
@@ -1190,8 +1178,6 @@ export function CreateExperimentDialog({
         description: description.trim(),
         survey_url: mode === 'online' && surveyUrl.trim() ? surveyUrl.trim() : null,
         expiry_hours: finalExpiryHours,
-        closing_date: finalClosingDate,
-        deadline: finalClosingDate,
         spots_total: totalSpots,
         allow_multiple_slots: allowMultipleSlots,
         requires_keio_badge: requiredBadges.includes('keio'),
@@ -1202,11 +1188,6 @@ export function CreateExperimentDialog({
         duration_span: isLongTerm ? durationSpan.trim() || null : null,
         participation_frequency: isLongTerm ? participationFrequency.trim() || null : null,
         requirements: generatedRequirements,
-        filter_prior_knowledge: filterPriorKnowledge,
-        filter_same_lab: filterSameLab,
-        required_dominant_hand: requiredDominantHand,
-        required_vision: requiredVision,
-        custom_qualifications: customQualifications,
         slots: formattedSlots,
       }
       // 画像を使わない募集では列を送らない（image_paths 列が無くても保存できるように）
@@ -1249,33 +1230,7 @@ export function CreateExperimentDialog({
         )
       }
 
-      let error = await attemptSave(experimentPayload)
-
-      // categories 列が無い環境では、その列だけ外して保存し直す（他の項目は落とさない）
-      if (error && error.message?.includes('categories')) {
-        delete experimentPayload.categories
-        error = await attemptSave(experimentPayload)
-      }
-
-      if (error) {
-        console.warn('Initial save failed, retrying with core columns:', error)
-        const corePayload = { ...experimentPayload }
-        delete corePayload.filter_prior_knowledge
-        delete corePayload.filter_same_lab
-        delete corePayload.required_dominant_hand
-        delete corePayload.required_vision
-        delete corePayload.custom_qualifications
-        delete corePayload.closing_date
-        delete corePayload.category // 列が無い環境でも保存できるように
-        delete corePayload.categories
-        delete corePayload.deadline
-
-        error = await attemptSave(corePayload)
-        if (error && error.message?.includes('created_by')) {
-          delete corePayload.created_by
-          error = await attemptSave(corePayload)
-        }
-      }
+      const error = await attemptSave(experimentPayload)
 
       if (error) throw error
 
@@ -2591,7 +2546,8 @@ export function CreateExperimentDialog({
                                 value={newCustomQualText}
                                 onChange={(e) => setNewCustomQualText(e.target.value)}
                                 onKeyDown={(e) => {
-                                  if(e.key === 'Enter') {
+                                  // 日本語入力の変換確定の Enter は無視する（Safari は keyCode 229 で届く）
+                                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                                     e.preventDefault()
                                     handleAddCustomQualification()
                                   }

@@ -1,6 +1,7 @@
 'use client'
 
 import { DEFAULT_REAL_NAME_REASON, requiresRealName } from '@/lib/real-name'
+import { restoreConditions } from '@/lib/requirements'
 import { MAX_DISPLAY_NAME } from '@/lib/public-profile'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
@@ -482,9 +483,7 @@ export function ExperimentDialog({
     })
   }
 
-  const customList: string[] = Array.isArray(expAny.custom_qualifications)
-    ? expAny.custom_qualifications
-    : []
+  const customList: string[] = restoreConditions(expAny.requirements).custom
 
   const allManualAgreements = [
     ...ethicsConditions,

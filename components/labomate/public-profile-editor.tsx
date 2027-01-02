@@ -391,7 +391,7 @@ export function PublicProfileEditor({ userId }: { userId: string }) {
               onChange={(e) => setInterestInput(e.target.value)}
               onKeyDown={(e) => {
                 // 日本語入力の変換確定の Enter は無視する
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                   e.preventDefault()
                   addInterest()
                 }

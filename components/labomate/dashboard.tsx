@@ -1,6 +1,7 @@
 'use client'
 
 import { fetchOwnerBadges } from '@/lib/owner-badges'
+import { parseRequirements } from '@/lib/requirements'
 import { requiresRealName } from '@/lib/real-name'
 import { MyBookingsDialog, type BookingModalType } from '@/components/labomate/my-bookings-dialog'
 import { useLanguage } from '@/lib/language-context'
@@ -211,11 +212,7 @@ function toExperiment(item: any, bookingCounts: BookingCount[]): Experiment {
     duration_span: item.duration_span || '',
     participationFrequency: item.participation_frequency || '',
     participation_frequency: item.participation_frequency || '',
-    requirements: Array.isArray(item.requirements)
-      ? item.requirements
-      : item.requirements
-      ? [item.requirements]
-      : [],
+    requirements: parseRequirements(item.requirements),
     description: item.description || '',
     ethicsId: item.ethics_id || 'ETH-2026-PENDING',
     surveyUrl: item.survey_url || undefined,

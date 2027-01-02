@@ -31,7 +31,7 @@ export function AuthGuardDialog({
     feature === 'recruit'
       ? isJa ? '研究者ログインが必要です' : 'Researcher Sign In Required'
       : feature === 'coin'
-      ? isJa ? 'コインの獲得・利用にはログインが必要です' : 'Sign In Required for Labo Coins'
+      ? isJa ? 'Labo Coinの確認にはログインが必要です' : 'Sign In Required for Labo Coins'
       : isJa ? 'ログインが必要です' : 'Sign In Required'
 
   const defaultDescription =
@@ -41,8 +41,8 @@ export function AuthGuardDialog({
         : 'Please sign in to publish studies, manage applicant rosters, and withdraw recruitments.'
       : feature === 'coin'
       ? isJa
-        ? 'Labo Coinsの獲得・保持や、ショップでのブーストアイテム交換を行うにはアカウントが必要です。無料登録で即座にコインを貯められます！'
-        : 'Earn and store Labo Coins or redeem boost items by creating a free account!'
+        ? 'Labo Coinがたまる仕組みとショップは準備中です。ログインすると保有コインを確認できます。'
+        : 'Labo Coin rewards and the shop are coming soon. Sign in to see your balance.'
       : isJa
         ? 'この機能を利用するにはアカウントログインが必要です。'
         : 'Please sign in to access this feature.'
