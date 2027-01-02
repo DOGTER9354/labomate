@@ -291,15 +291,6 @@ export default function ManagePage() {
       <div className="border-b bg-card/40 backdrop-blur px-4 py-3 sm:px-8 sticky top-0 z-30">
         <div className="mx-auto max-w-5xl flex items-center justify-between">
           <BackLink className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium" />
-
-          <Button
-            size="sm"
-            onClick={handleOpenCreateModal}
-            className="h-8 text-xs font-bold gap-1.5 bg-primary text-primary-foreground shadow-sm"
-          >
-            <Plus className="size-3.5 stroke-[2.5]" />
-            <span>{isJa ? '新しい実験を募集' : 'Create Study'}</span>
-          </Button>
         </div>
       </div>
 

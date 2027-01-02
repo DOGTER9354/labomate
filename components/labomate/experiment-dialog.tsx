@@ -78,7 +78,6 @@ interface ExperimentDialogProps {
   onCapacityError?: (experimentId: string) => void
 }
 
-const PROFILE_STORAGE_KEY = 'labomate_user_profile'
 
 function formatAppliedDateTime(dateStr: string): string {
   try {
@@ -234,18 +233,6 @@ export function ExperimentDialog({
         let vision = '設定なし'
         let gender = '設定なし'
         let verified = false
-
-        try {
-          const cachedProfile = localStorage.getItem(PROFILE_STORAGE_KEY)
-          if (cachedProfile) {
-            const parsed = JSON.parse(cachedProfile)
-            if (parsed.realNameNative) nativeName = parsed.realNameNative
-            if (parsed.realNameEnglish) englishName = parsed.realNameEnglish
-            if (parsed.dominantHand) dominantHand = parsed.dominantHand
-            if (parsed.vision) vision = parsed.vision
-            if (parsed.gender) gender = parsed.gender
-          }
-        } catch (e) {}
 
         try {
           const { data, error } = await supabase
@@ -550,7 +537,7 @@ export function ExperimentDialog({
     }
 
     if (isBlockedByKeioRule) {
-      setErrorMessage('この実験は慶應認証バッジ保有者限定です。マイページで大学メール認証を完了してください。')
+      setErrorMessage('この実験は慶應認証バッジ保有者限定です。マイページの「プロフィール」の「バッジ」で大学メール認証を完了してください。')
       return
     }
 
@@ -1029,11 +1016,11 @@ export function ExperimentDialog({
 
             {/* 謝礼・所要時間・期間頻度インフォ */}
             <div className="grid grid-cols-2 gap-2.5 p-3.5 rounded-xl bg-muted/30 border text-xs">
-              {isCustomOnlyReward ? (
+              {isCustomOnlyReward || typeDisplay.startsWith('謝礼なし') ? (
                 <div className="col-span-2 p-2.5 rounded-lg bg-card/70 border border-border/50 space-y-1">
                   <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
                     <Gift className="size-3.5 text-rose-500 shrink-0" />
-                    <span>謝礼内容・条件</span>
+                    <span>{typeDisplay.startsWith('謝礼なし') ? '謝礼' : '謝礼内容・条件'}</span>
                   </span>
                   <p className="font-bold text-foreground text-xs sm:text-sm break-words whitespace-pre-wrap leading-relaxed">
                     {typeDisplay}
@@ -1185,7 +1172,7 @@ export function ExperimentDialog({
                 <ShieldCheck className="size-4 shrink-0" />
                 <span className="leading-relaxed">
                   {isBlockedByKeioRule
-                    ? 'この実験は「慶應認証バッジ保有者限定」です。マイページで @keio.jp メールを認証すると参加できるようになります。'
+                    ? 'この実験は「慶應認証バッジ保有者限定」です。マイページの「プロフィール」の「バッジ」で @keio.jp メールを認証すると参加できるようになります。'
                     : '慶應義塾大学 認証バッジが適用されています（参加資格確認済み）。'}
                 </span>
               </div>

@@ -1857,39 +1857,15 @@ export function CreateExperimentDialog({
                           </p>
                         </div>
                       )}
-                      <div className="p-3.5 rounded-xl border bg-card space-y-2.5 text-xs">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div className="space-y-0.5">
-                            <p className="font-bold text-foreground flex items-center gap-1.5">
-                              <CalendarDays className="size-4 text-primary" />
-                              <span>受付の締切日</span>
-                            </p>
-                            <p className="text-[11px] text-muted-foreground">
-                              指定した日付を過ぎると自動的に募集が締め切られ、新規の参加受付が終了します。
-                            </p>
-                          </div>
-                          <ChoiceButtons
-                            label="受付終了日"
-                            options={[
-                              { value: 'no', label: '期限なし' },
-                              { value: 'yes', label: '日付を指定' },
-                            ]}
-                            value={hasClosingDate ? 'yes' : 'no'}
-                            onChange={(v) => setHasClosingDate(v === 'yes')}
-                          />
-                        </div>
-
-                        {hasClosingDate && (
-                          <div className="pt-2 border-t border-border/60 max-w-sm animate-in fade-in">
-                            <Label className="text-[11px] text-muted-foreground font-medium block mb-1">
-                              受付を締め切る日付を選択
-                            </Label>
-                            <SegmentedDatePicker
-                              value={onlineClosingDate}
-                              onChange={(val) => setOnlineClosingDate(val)}
-                            />
-                          </div>
-                        )}
+                      <div className="p-3.5 rounded-xl border bg-card space-y-1 text-xs">
+                        <p className="font-bold text-foreground flex items-center gap-1.5">
+                          <CalendarDays className="size-4 text-muted-foreground" />
+                          <span>受付の締切日</span>
+                          <span className="rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">準備中</span>
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          締切日の指定は今後対応予定です。
+                        </p>
                       </div>
                     </div>
                   )}

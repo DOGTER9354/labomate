@@ -7,12 +7,15 @@ import { Button } from '@/components/ui/button'
 
 const DISMISS_STORAGE_KEY = 'colabo_pwa_banner_dismissed'
 
+/** マイページの上の「ホーム画面にアプリとして追加」から、閉じたあとでも案内を出すための合図 */
+export const SHOW_INSTALL_EVENT = 'colabo:show-install'
+
 export function PwaInstallBanner() {
   const pathname = usePathname()
   const [showBanner, setShowBanner] = useState(false)
   const [isIos, setIsIos] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
-  const [showIosGuide, setShowIosGuide] = useState(false)
+  const [showGuide, setShowGuide] = useState(false)
 
   useEffect(() => {
     // 1. すでにホーム画面からアプリ（standalone）として起動している場合は表示しない
@@ -22,10 +25,10 @@ export function PwaInstallBanner() {
 
     if (isStandalone) return
 
-    // 2. 過去に「×」で閉じた場合は一定期間（または永続的に）表示しない
+    // 2. 過去に「×」で閉じた場合は、自分からは出さない（マイページから呼び出せる）
+    let dismissed = false
     try {
-      const dismissed = localStorage.getItem(DISMISS_STORAGE_KEY)
-      if (dismissed === 'true') return
+      dismissed = localStorage.getItem(DISMISS_STORAGE_KEY) === 'true'
     } catch (e) {}
 
     // 3. iOS（iPhone / iPad）判定
@@ -33,33 +36,36 @@ export function PwaInstallBanner() {
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent)
     setIsIos(isIosDevice)
 
-    if (isIosDevice) {
-      // iOSの場合は2秒後に案内バナーを表示
-      const timer = setTimeout(() => setShowBanner(true), 2000)
-      return () => clearTimeout(timer)
-    }
+    // iOSの場合は2秒後に案内バナーを表示
+    const timer = isIosDevice && !dismissed ? setTimeout(() => setShowBanner(true), 2000) : undefined
 
-    // 4. Android / Chrome のインストールイベントをキャッチ
+    // 4. Android / Chrome のインストールイベントをキャッチ（閉じた人の分も、呼び出し用に取っておく）
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault()
       setDeferredPrompt(e)
+      if (!dismissed) setShowBanner(true)
+    }
+    const handleShowRequest = () => {
       setShowBanner(true)
+      setShowGuide(true)
     }
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    window.addEventListener(SHOW_INSTALL_EVENT, handleShowRequest)
 
     return () => {
+      clearTimeout(timer)
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+      window.removeEventListener(SHOW_INSTALL_EVENT, handleShowRequest)
     }
   }, [])
 
   const handleInstallClick = async () => {
-    if (isIos) {
-      setShowIosGuide((prev) => !prev)
+    // 自動で追加できない端末やブラウザでは、手順を表示する
+    if (isIos || !deferredPrompt) {
+      setShowGuide((prev) => !prev)
       return
     }
-
-    if (!deferredPrompt) return
 
     deferredPrompt.prompt()
     const { outcome } = await deferredPrompt.userChoice
@@ -108,7 +114,7 @@ export function PwaInstallBanner() {
         </div>
 
         {/* iOS用の手順ガイド展開エリア */}
-        {isIos && showIosGuide && (
+        {isIos && showGuide && (
           <div className="p-2.5 rounded-xl bg-muted/50 border border-border/80 text-[11px] text-foreground space-y-1.5 animate-in fade-in">
             <p className="font-bold text-primary">iPhoneでのインストール手順（10秒）：</p>
             <div className="flex items-center gap-2">
@@ -123,6 +129,12 @@ export function PwaInstallBanner() {
                 下にスクロールして「<PlusSquare className="size-3.5 inline" /> <strong>ホーム画面に追加</strong>」を選択
               </span>
             </div>
+          </div>
+        )}
+
+        {!isIos && !deferredPrompt && showGuide && (
+          <div className="p-2.5 rounded-xl bg-muted/50 border border-border/80 text-[11px] text-foreground animate-in fade-in">
+            ブラウザの右上メニュー（⋮）から<strong>「アプリをインストール」</strong>または<strong>「ホーム画面に追加」</strong>を選んでください。
           </div>
         )}
 
@@ -143,7 +155,7 @@ export function PwaInstallBanner() {
             className="h-7 text-xs font-bold gap-1.5 bg-primary text-primary-foreground px-3"
           >
             <Download className="size-3.5" />
-            <span>{isIos ? (showIosGuide ? '手順を閉じる' : '追加方法を見る') : '今すぐインストール'}</span>
+            <span>{isIos || !deferredPrompt ? (showGuide ? '手順を閉じる' : '追加方法を見る') : '今すぐインストール'}</span>
           </Button>
         </div>
       </div>

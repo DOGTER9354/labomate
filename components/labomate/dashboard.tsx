@@ -23,10 +23,6 @@ import {
   ShieldCheck,
   FileText,
   HeartHandshake,
-  Smartphone,
-  Download,
-  Share,
-  PlusSquare,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -66,8 +62,6 @@ import { returnHref, takeReturnTarget } from '@/lib/login-return'
 import { useAuth } from '@/lib/auth-context'
 
 type StudyModeTab = 'all' | 'in-person' | 'online'
-
-const PROFILE_STORAGE_KEY = 'colabo_user_profile'
 
 interface UserApplicationRecord {
   id: string
@@ -254,7 +248,6 @@ export function Dashboard() {
   const [experiments, setExperiments] = useState<Experiment[]>([])
   const [hasLoaded, setHasLoaded] = useState(false)
   const [loadError, setLoadError] = useState(false)
-  const [userName, setUserName] = useState('周誠')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   // 回答期限が切れたときに、画面を1回だけ描き直す
   const [, setExpiredAt] = useState(0)
@@ -267,53 +260,6 @@ export function Dashboard() {
   const [tourOpen, setTourOpen] = useState(false)
   const onboardingChecked = useRef(false)
 
-  const [isStandaloneApp, setIsStandaloneApp] = useState(true)
-  const [isIosDevice, setIsIosDevice] = useState(false)
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
-  const [showIosInstallGuide, setShowIosInstallGuide] = useState(false)
-
-  useEffect(() => {
-    const standalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as any).standalone === true
-    setIsStandaloneApp(standalone)
-
-    const ua = window.navigator.userAgent.toLowerCase()
-    setIsIosDevice(/iphone|ipad|ipod/.test(ua))
-
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault()
-      setDeferredPrompt(e)
-    }
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-  }, [])
-
-  const handleDownloadAppClick = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt()
-      const { outcome } = await deferredPrompt.userChoice
-      if (outcome === 'accepted') {
-        setIsStandaloneApp(true)
-      }
-      setDeferredPrompt(null)
-    } else {
-      setShowIosInstallGuide((prev) => !prev)
-    }
-  }
-
-  useEffect(() => {
-    const cached = localStorage.getItem(PROFILE_STORAGE_KEY)
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached)
-        if (parsed.name) setUserName(parsed.name)
-      } catch (e) {
-        console.error(e)
-      }
-    }
-  }, [])
 
   const fetchUserBookings = useCallback(async () => {
     if (!user) {
@@ -625,24 +571,30 @@ export function Dashboard() {
     }
   }, [user?.id])
 
-  // プロフィール（ローカル保存）を読み込む。ログイン状態が変わったら読み直す
+  // 適性項目（利き手・視力・性別）はアカウントの保存内容から読む。端末内の控えは使わない
   useEffect(() => {
-    try {
-      const cached = localStorage.getItem('labomate_user_profile')
-      if (!cached) {
-        setFilterProfile({ dominantHand: '設定なし', vision: '設定なし', gender: '設定なし' })
-        return
-      }
-      const parsed = JSON.parse(cached)
-      setFilterProfile({
-        dominantHand: parsed.dominantHand || '設定なし',
-        vision: parsed.vision || '設定なし',
-        gender: parsed.gender || '設定なし',
+    const unset = { dominantHand: '設定なし', vision: '設定なし', gender: '設定なし' }
+    setFilterProfile(unset)
+    if (!user) return
+    let cancelled = false
+    supabase
+      .from('user_profiles')
+      .select('dominant_hand, vision, gender')
+      .eq('id', user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) console.warn('Failed to load attributes:', error)
+        if (cancelled || !data) return
+        setFilterProfile({
+          dominantHand: data.dominant_hand || unset.dominantHand,
+          vision: data.vision || unset.vision,
+          gender: data.gender || unset.gender,
+        })
       })
-    } catch (e) {
-      console.error(e)
+    return () => {
+      cancelled = true
     }
-  }, [user])
+  }, [user?.id])
 
   const openExperiment = (exp: Experiment) => {
     initialDeepLinkHandled.current = true
@@ -809,7 +761,6 @@ export function Dashboard() {
     <div className="min-h-dvh w-full overflow-x-hidden bg-background text-foreground relative flex flex-col">
       <TopNav
         onOpenCreateModal={() => setCreateDialogOpen(true)}
-        userName={userName}
       />
 
       <main className="mx-auto max-w-7xl px-3.5 py-5 sm:px-6 lg:px-8 lg:py-8 space-y-5 sm:space-y-6 flex-1 w-full">
@@ -1115,10 +1066,7 @@ export function Dashboard() {
                 </span>
                 <div className="min-w-0">
                   <p className="font-semibold text-foreground">
-                    {isJa ? '現在、参加予定・回答待ちの実験はありません' : 'No upcoming sessions'}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {isJa ? '一覧から関心のある実験やアンケートに参加してみましょう！' : 'Find and join studies from the list below!'}
+                    {isJa ? '参加予定・回答待ちの実験はありません' : 'No upcoming sessions'}
                   </p>
                 </div>
               </div>
@@ -1137,7 +1085,7 @@ export function Dashboard() {
           />
         )}
 
-        {/* 2大カテゴリ切り替えタブ ＋ アプリダウンロードバナー */}
+        {/* 2大カテゴリ切り替えタブ */}
         <div data-tour="mode-tabs" className="rounded-2xl border bg-card/60 p-2 sm:p-2.5 shadow-sm backdrop-blur">
           <div className="grid grid-cols-3 gap-1 sm:gap-2">
             <button
@@ -1209,74 +1157,14 @@ export function Dashboard() {
             </button>
           </div>
 
-          <div className="mt-2 pt-2 border-t flex flex-col sm:flex-row sm:items-center justify-between px-1.5 sm:px-2 text-[11px] text-muted-foreground gap-2">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5 text-foreground/80 font-medium">
-                <ShieldCheck className="size-3.5 text-primary shrink-0" />
-                <span>
-                  {isJa
-                    ? 'SFC発の被験者募集プラットフォーム（大学の公式サービスではありません）'
-                    : 'A study recruitment platform from SFC (not an official university service)'}
-                </span>
-              </div>
-              <p className="text-[10px] pl-5">
-                {isJa ? '各実験の参加条件・倫理配慮事項をご確認の上ご参加ください' : 'Please check study requirements and guidelines before joining'}
-              </p>
-            </div>
-
-            {!isStandaloneApp && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleDownloadAppClick}
-                className="h-8 px-3 text-xs font-bold gap-1.5 border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 shrink-0 self-start sm:self-auto"
-              >
-                <Smartphone className="size-3.5" />
-                <span>{isJa ? 'アプリをダウンロード' : 'Download App'}</span>
-                <Download className="size-3" />
-              </Button>
-            )}
-          </div>
-
-          {!isStandaloneApp && showIosInstallGuide && (
-            <div className="mt-2.5 p-3 rounded-xl bg-primary/5 border border-primary/25 text-xs space-y-2 animate-in fade-in">
-              <div className="flex items-center justify-between">
-                <p className="font-bold text-primary flex items-center gap-1.5">
-                  <Smartphone className="size-4" />
-                  <span>スマホのホーム画面にアプリとして追加（無料・10秒）</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowIosInstallGuide(false)}
-                  className="text-muted-foreground hover:text-foreground p-0.5"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-
-              {isIosDevice ? (
-                <div className="space-y-1.5 text-[11px] text-foreground">
-                  <p className="flex items-center gap-1.5">
-                    <span className="flex size-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground font-bold shrink-0">1</span>
-                    <span>
-                      Safariの画面下部にある共有ボタン <Share className="size-3.5 text-blue-500 inline mx-0.5" /> をタップ
-                    </span>
-                  </p>
-                  <p className="flex items-center gap-1.5">
-                    <span className="flex size-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground font-bold shrink-0">2</span>
-                    <span>
-                      メニュー内の「<PlusSquare className="size-3.5 inline mx-0.5" /> <strong>ホーム画面に追加</strong>」をタップして完了！
-                    </span>
-                  </p>
-                </div>
-              ) : (
-                <p className="text-[11px] text-foreground">
-                  ブラウザの右上メニュー（⋮）から<strong>「アプリをインストール」</strong>または<strong>「ホーム画面に追加」</strong>を選択すると、アプリとして起動できます。
-                </p>
-              )}
-            </div>
-          )}
+          <p className="mt-2 pt-2 border-t flex items-start gap-1.5 px-1.5 sm:px-2 text-[11px] text-muted-foreground">
+            <ShieldCheck className="size-3.5 text-primary shrink-0 mt-0.5" />
+            <span>
+              {isJa
+                ? 'SFC発の被験者募集プラットフォーム（大学の公式サービスではありません）'
+                : 'A study recruitment platform from SFC (not an official university service)'}
+            </span>
+          </p>
         </div>
 
         {/* 検索バー ＆ 絞り込み（モバイルでも表示） */}
@@ -1292,12 +1180,12 @@ export function Dashboard() {
         {/* リストヘッダー & 並び替え & 🔃 リロードボタン */}
         <div className="flex items-center justify-between gap-2 pt-1">
           <div>
-            <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-balance text-foreground">
+            <h1 className="text-base sm:text-2xl font-semibold tracking-tight text-balance text-foreground">
               {modeTab === 'in-person'
-                ? isJa ? '現在募集中の対面実験・調査' : 'Active In-Person Studies'
+                ? isJa ? '募集中の対面実験・調査' : 'Active In-Person Studies'
                 : modeTab === 'online'
-                ? isJa ? '現在募集中のオンライン実験・調査' : 'Active Online Studies'
-                : isJa ? '現在募集中の実験・調査' : 'Active Studies'}
+                ? isJa ? '募集中のオンライン実験・調査' : 'Active Online Studies'
+                : isJa ? '募集中の実験・調査' : 'Active Studies'}
             </h1>
             <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">
               {visible.length} {t('studiesCount')}
@@ -1353,6 +1241,7 @@ export function Dashboard() {
                   key={exp.id}
                   experiment={exp}
                   status={currentStatus}
+                  profile={filterProfile}
                   onOpen={openExperiment}
                 />
               )

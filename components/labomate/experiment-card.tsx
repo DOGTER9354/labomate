@@ -1,7 +1,6 @@
 'use client'
 
 import { VerifiedBadge } from '@/components/labomate/verified-badge'
-import { useState, useEffect } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -31,15 +30,18 @@ interface ExperimentCardProps {
   applied?: boolean
   status?: ParticipationStatus
   onOpen: (exp: Experiment) => void
+  /** 閲覧者の適性項目。未ログインや未設定は「設定なし」 */
+  profile?: { dominantHand?: string; vision?: string; gender?: string }
 }
 
-const PROFILE_STORAGE_KEY = 'labomate_user_profile'
+const NO_PROFILE = { dominantHand: '設定なし', vision: '設定なし', gender: '設定なし' }
 
 export function ExperimentCard({
   experiment,
   applied = false,
   status = applied ? 'applied' : 'none',
   onOpen,
+  profile: userProfile = NO_PROFILE,
 }: ExperimentCardProps) {
   const { language } = useLanguage()
   const isJa = language === 'ja'
@@ -54,32 +56,6 @@ export function ExperimentCard({
   const rawExpiry = expAny.expiry_hours ?? expAny.expiryHours
   const expiryHours =
     rawExpiry !== null && rawExpiry !== undefined ? Number(rawExpiry) : 24
-
-  const [userProfile, setUserProfile] = useState<{
-    dominantHand?: string
-    vision?: string
-    gender?: string
-  }>({
-    dominantHand: '設定なし',
-    vision: '設定なし',
-    gender: '設定なし',
-  })
-
-  useEffect(() => {
-    try {
-      const cached = localStorage.getItem(PROFILE_STORAGE_KEY)
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        setUserProfile({
-          dominantHand: parsed.dominantHand || '設定なし',
-          vision: parsed.vision || '設定なし',
-          gender: parsed.gender || '設定なし',
-        })
-      }
-    } catch (e) {
-      console.error(e)
-    }
-  }, [])
 
   const requiresKeioBadge = Boolean(expAny.requires_keio_badge || expAny.requiresKeioBadge)
 
@@ -194,16 +170,6 @@ export function ExperimentCard({
               <VerifiedBadge institution={experiment.ownerInstitution} />
             )}
 
-            {isLongTerm && (
-              <Badge
-                variant="secondary"
-                className="text-[10px] px-1.5 py-0 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30 font-bold flex items-center gap-1"
-              >
-                <CalendarRange className="size-3" />
-                <span>継続実験{durationSpan ? `（${durationSpan}）` : ''}</span>
-              </Badge>
-            )}
-
             {requiresKeioBadge && (
               <Badge
                 variant="secondary"
@@ -235,15 +201,16 @@ export function ExperimentCard({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {isUrgent && !isCompleted && !isProfileMismatched && (
+            {isUrgent && !isCompleted && !isProfileMismatched ? (
               <Badge className="bg-rose-500/10 text-rose-500 border border-rose-500/20 text-[10px] px-1.5 py-0 font-bold flex items-center gap-0.5">
                 <Flame className="size-3" />
                 <span>残り{left}枠!</span>
               </Badge>
+            ) : (
+              <span className="text-[11px] text-muted-foreground font-mono">
+                残り {left}枠
+              </span>
             )}
-            <span className="text-[11px] text-muted-foreground font-mono">
-              残り {left}枠
-            </span>
           </div>
         </div>
 

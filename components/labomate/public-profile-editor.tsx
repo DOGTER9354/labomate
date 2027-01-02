@@ -29,7 +29,14 @@ import {
   type PublicProfile,
 } from '@/lib/public-profile'
 
-export function PublicProfileEditor({ userId }: { userId: string }) {
+export function PublicProfileEditor({
+  userId,
+  badgeVersion = 0,
+}: {
+  userId: string
+  /** 大学認証・解除のたびに増える。入力中の内容を残したまま、認証先だけ読み直す */
+  badgeVersion?: number
+}) {
   const [saved, setSaved] = useState<PublicProfile>(EMPTY_PUBLIC_PROFILE)
   const [form, setForm] = useState<PublicProfile>(EMPTY_PUBLIC_PROFILE)
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
@@ -39,6 +46,22 @@ export function PublicProfileEditor({ userId }: { userId: string }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const { language } = useLanguage()
   const isJa = language === 'ja'
+
+  useEffect(() => {
+    if (badgeVersion === 0) return
+    let cancelled = false
+    fetchVisibleProfile(userId)
+      .then((visible) => {
+        if (cancelled) return
+        const institution = visible?.institution ?? null
+        setSaved((prev) => ({ ...prev, institution }))
+        setForm((prev) => ({ ...prev, institution }))
+      })
+      .catch((e) => console.warn('Failed to reload badge:', e))
+    return () => {
+      cancelled = true
+    }
+  }, [badgeVersion, userId])
 
   useEffect(() => {
     let cancelled = false

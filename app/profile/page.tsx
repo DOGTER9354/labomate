@@ -1,6 +1,7 @@
 'use client'
 
 import { BackLink } from '@/components/labomate/back-link'
+import { SHOW_INSTALL_EVENT } from '@/components/labomate/pwa-install-banner'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -44,6 +45,7 @@ import {
   UserCheck,
   Scale,
   Type,
+  Smartphone,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -122,15 +124,26 @@ export default function ProfilePage() {
   const isJa = language === 'ja'
   const { theme, setTheme } = useTheme()
   const { fontSize, setFontSize } = useFontSize()
-  const { user, signOut } = useAuth()
+  const { user, loading: authLoading, signOut } = useAuth()
+  const isGuest = !authLoading && !user
   // Google だけでログインしている人。メールとパスワードは Google 側のものではないので、表示を分ける
   const providers: string[] = user?.app_metadata?.providers ?? []
   const isGoogleOnly = providers.includes('google') && !providers.includes('email')
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('basic')
+  const [selectedTab, setActiveTab] = useState<ActiveTab>('basic')
+  // 未ログインの人は、タブを出さずにサポート（ガイド・規約・お問い合わせ）だけを見せる
+  const activeTab: ActiveTab = isGuest ? 'support' : selectedTab
+  const [isStandaloneApp, setIsStandaloneApp] = useState(true)
+  useEffect(() => {
+    setIsStandaloneApp(
+      window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as any).standalone === true
+    )
+  }, [])
   const [isEditing, setIsEditing] = useState(false)
   const [authGuardOpen, setAuthGuardOpen] = useState(false)
   const [keioDialogOpen, setKeioDialogOpen] = useState(false)
+  const [badgeVersion, setBadgeVersion] = useState(0)
 
   // メールアドレス変更用
   const [emailModalOpen, setEmailModalOpen] = useState(false)
@@ -275,19 +288,14 @@ export default function ProfilePage() {
         setInstitutionName(verifiedInstitution)
 
         try {
+          // 端末内の控えは、サーバーに列がない学年だけに使う。別のアカウントの控えは読まない
           const cached = localStorage.getItem(PROFILE_STORAGE_KEY)
           if (cached) {
             const parsed = JSON.parse(cached)
-            baseProfile = {
-              ...baseProfile,
-              realNameNative: parsed.realNameNative || baseProfile.realNameNative,
-              realNameEnglish: parsed.realNameEnglish || baseProfile.realNameEnglish,
-              dominantHand: parsed.dominantHand || baseProfile.dominantHand,
-              vision: parsed.vision || baseProfile.vision,
-              gender: parsed.gender || baseProfile.gender,
-              height: parsed.height || baseProfile.height,
-              weight: parsed.weight || baseProfile.weight,
-              grade: parsed.grade || baseProfile.grade,
+            if (parsed.ownerId === user.id) {
+              baseProfile.grade = parsed.grade || baseProfile.grade
+            } else {
+              localStorage.removeItem(PROFILE_STORAGE_KEY)
             }
           }
         } catch (e) {
@@ -435,9 +443,7 @@ export default function ProfilePage() {
     // サーバーに保存できたときだけ、画面と端末内の控えに反映する
     setProfile(formData)
     try {
-      const cached = localStorage.getItem(PROFILE_STORAGE_KEY)
-      const current = cached ? JSON.parse(cached) : {}
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ ...current, ...formData }))
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ ownerId: user.id, grade: formData.grade }))
     } catch (e) {
       console.error(e)
     }
@@ -452,6 +458,7 @@ export default function ProfilePage() {
   }
 
   const handleVerifiedSuccess = (verifiedEmail: string, instName: string) => {
+    setBadgeVersion((v) => v + 1)
     setIsAcademicVerified(true)
     setAcademicEmail(verifiedEmail)
     setInstitutionName(instName)
@@ -494,6 +501,7 @@ export default function ProfilePage() {
       setIsAcademicVerified(false)
       setAcademicEmail(null)
       setInstitutionName('未認証')
+      setBadgeVersion((v) => v + 1)
       setSavedNotice(isJa ? '大学認証を解除しました。' : 'Academic verification removed.')
       setTimeout(() => setSavedNotice(null), 3500)
     } catch (err: any) {
@@ -666,92 +674,192 @@ export default function ProfilePage() {
           </div>
         )}
 
+        {!isStandaloneApp && (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(SHOW_INSTALL_EVENT))}
+            className="flex w-full items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 text-left text-xs font-bold text-foreground hover:bg-primary/10 transition-colors"
+          >
+            <Smartphone className="size-4 shrink-0 text-primary" />
+            <span className="flex-1">ホーム画面にアプリとして追加</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        )}
+
         {/* タブバー */}
-        <div className="flex items-center gap-6 border-b text-xs sm:text-sm font-semibold text-muted-foreground overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab('basic')}
-            className={`pb-3 transition-colors relative whitespace-nowrap ${
-              activeTab === 'basic' ? 'text-foreground font-bold' : 'hover:text-foreground'
-            }`}
-          >
-            {isJa ? 'プロフィール' : 'Profile'}
-            {activeTab === 'basic' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
-            )}
-          </button>
+        {!isGuest && (
+          <div className="flex items-center gap-6 border-b text-xs sm:text-sm font-semibold text-muted-foreground overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setActiveTab('basic')}
+              className={`pb-3 transition-colors relative whitespace-nowrap ${
+                activeTab === 'basic' ? 'text-foreground font-bold' : 'hover:text-foreground'
+              }`}
+            >
+              {isJa ? 'プロフィール' : 'Profile'}
+              {activeTab === 'basic' && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('participate')}
-            className={`pb-3 transition-colors relative whitespace-nowrap ${
-              activeTab === 'participate' ? 'text-foreground font-bold' : 'hover:text-foreground'
-            }`}
-          >
-            {isJa ? '参加情報' : 'Participation'}
-            {activeTab === 'participate' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('participate')}
+              className={`pb-3 transition-colors relative whitespace-nowrap ${
+                activeTab === 'participate' ? 'text-foreground font-bold' : 'hover:text-foreground'
+              }`}
+            >
+              {isJa ? '参加情報' : 'Participation'}
+              {activeTab === 'participate' && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('history')}
-            className={`pb-3 transition-colors relative whitespace-nowrap ${
-              activeTab === 'history' ? 'text-foreground font-bold' : 'hover:text-foreground'
-            }`}
-          >
-            {isJa ? '実験履歴' : 'History'}
-            {activeTab === 'history' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className={`pb-3 transition-colors relative whitespace-nowrap ${
+                activeTab === 'history' ? 'text-foreground font-bold' : 'hover:text-foreground'
+              }`}
+            >
+              {isJa ? '実験履歴' : 'History'}
+              {activeTab === 'history' && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('wallet')}
-            className={`pb-3 transition-colors relative whitespace-nowrap ${
-              activeTab === 'wallet' ? 'text-foreground font-bold' : 'hover:text-foreground'
-            }`}
-          >
-            {isJa ? '財布 & アイテム' : 'Wallet & Items'}
-            {activeTab === 'wallet' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('wallet')}
+              className={`pb-3 transition-colors relative whitespace-nowrap ${
+                activeTab === 'wallet' ? 'text-foreground font-bold' : 'hover:text-foreground'
+              }`}
+            >
+              {isJa ? '財布 & アイテム' : 'Wallet & Items'}
+              {activeTab === 'wallet' && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            className={`pb-3 transition-colors relative whitespace-nowrap ${
-              activeTab === 'settings' ? 'text-foreground font-bold' : 'hover:text-foreground'
-            }`}
-          >
-            {isJa ? '設定' : 'Settings'}
-            {activeTab === 'settings' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('settings')}
+              className={`pb-3 transition-colors relative whitespace-nowrap ${
+                activeTab === 'settings' ? 'text-foreground font-bold' : 'hover:text-foreground'
+              }`}
+            >
+              {isJa ? '設定' : 'Settings'}
+              {activeTab === 'settings' && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('support')}
-            className={`pb-3 transition-colors relative whitespace-nowrap flex items-center gap-1 ${
-              activeTab === 'support' ? 'text-foreground font-bold' : 'hover:text-foreground'
-            }`}
-          >
-            <span>{isJa ? 'サポート & ガイド' : 'Help & Support'}</span>
-            {activeTab === 'support' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
-            )}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('support')}
+              className={`pb-3 transition-colors relative whitespace-nowrap flex items-center gap-1 ${
+                activeTab === 'support' ? 'text-foreground font-bold' : 'hover:text-foreground'
+              }`}
+            >
+              <span>{isJa ? 'サポート & ガイド' : 'Help & Support'}</span>
+              {activeTab === 'support' && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground rounded-full" />
+              )}
+            </button>
+          </div>
+        )}
 
         {/* タブ 1: プロフィール */}
         {activeTab === 'basic' && (
           <div className="space-y-6">
             {user && (
-              <PublicProfileEditor key={user.id} userId={user.id} />
+              <section className="space-y-2">
+                <h3 className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                  <ShieldCheck className="size-4 text-primary" />
+                  <span>バッジ</span>
+                </h3>
+                {/* 大学バッジ（大学メール認証） */}
+                <div className="rounded-2xl border bg-card p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                        <span>大学バッジ</span>
+                        {isAcademicVerified ? (
+                          <Badge className="bg-emerald-500/15 text-emerald-500 border-none text-[10px]">
+                            認証完了
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-amber-500 border-amber-500/40 text-[10px]">
+                            未認証
+                          </Badge>
+                        )}
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        大学・研究機関のメール（@keio.jp / @ac.jp など）を認証すると、認証が必要な募集に参加できます。
+                      </p>
+                    </div>
+                  </div>
+
+                  {isAcademicVerified ? (
+                      <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="text-xs font-bold text-foreground">{institutionName} 認証済み</p>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground font-mono">
+                              認証メール: {academicEmail}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {isKeioEmail(academicEmail) && (
+                            <Badge variant="outline" className="text-[10px] text-emerald-500 border-emerald-500/40 hidden sm:inline-flex">
+                              慶應限定の募集に参加可能
+                            </Badge>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={isUnlinking}
+                            onClick={() => setUnlinkConfirmOpen(true)}
+                            className="h-7 px-2 text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1"
+                            title="認証を解除する"
+                          >
+                            <Unlink className="size-3" />
+                            <span>解除</span>
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                            <AlertCircle className="size-4 shrink-0" />
+                            <span>大学所属の認証がまだ完了していません</span>
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            ログインのメールとは別に、大学メールの認証が必要です。慶應限定の募集には、慶應のメール（@keio.jp など）の認証で参加できます。
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => setKeioDialogOpen(true)}
+                          className="h-8 text-xs font-bold gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shrink-0"
+                        >
+                          <ShieldCheck className="size-3.5" />
+                          <span>大学メールを認証する</span>
+                        </Button>
+                      </div>
+                    )}
+                </div>
+              </section>
+            )}
+
+            {user && (
+              <PublicProfileEditor key={user.id} userId={user.id} badgeVersion={badgeVersion} />
             )}
             {!user && (
               <p className="text-xs text-muted-foreground">ログインすると、公開プロフィールを設定できます。</p>
@@ -759,7 +867,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* タブ: 参加情報（大学認証と参加者情報） */}
+        {/* タブ: 参加情報（参加者情報） */}
         {activeTab === 'participate' && (
           <div className="space-y-6">
             {user && (
@@ -797,109 +905,6 @@ export default function ProfilePage() {
               )}
               </div>
             )}
-
-            {/* 大学ドメイン認証 */}
-            <div className="rounded-2xl border bg-card p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                    <span>大学ドメイン認証 (@keio.jp / @ac.jp 等)</span>
-                    {user ? (
-                      isAcademicVerified ? (
-                        <Badge className="bg-emerald-500/15 text-emerald-500 border-none text-[10px]">
-                          認証完了
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-amber-500 border-amber-500/40 text-[10px]">
-                          未認証
-                        </Badge>
-                      )
-                    ) : (
-                      <Badge variant="secondary" className="text-[10px]">
-                        未ログイン
-                      </Badge>
-                    )}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    公式な大学・研究機関メールを認証することで、認証が必要な募集に参加できるようになります。
-                  </p>
-                </div>
-              </div>
-
-              {user ? (
-                isAcademicVerified ? (
-                  <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs font-bold text-foreground">{institutionName} 認証済み</p>
-                          <Badge variant="outline" className="text-[9px] text-emerald-500 border-emerald-500/40">
-                            有効
-                          </Badge>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground font-mono">
-                          認証メール: {academicEmail}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {isKeioEmail(academicEmail) && (
-                        <Badge variant="outline" className="text-[10px] text-emerald-500 border-emerald-500/40 hidden sm:inline-flex">
-                          慶應限定の募集に参加可能
-                        </Badge>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={isUnlinking}
-                        onClick={() => setUnlinkConfirmOpen(true)}
-                        className="h-7 px-2 text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1"
-                        title="認証を解除する"
-                      >
-                        <Unlink className="size-3" />
-                        <span>解除</span>
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                        <AlertCircle className="size-4 shrink-0" />
-                        <span>大学所属の認証がまだ完了していません</span>
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        ログインのメールとは別に、大学メールの認証が必要です。慶應限定の募集には、慶應のメール（@keio.jp など）の認証で参加できます。
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={() => setKeioDialogOpen(true)}
-                      className="h-8 text-xs font-bold gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shrink-0"
-                    >
-                      <ShieldCheck className="size-3.5" />
-                      <span>大学メールを認証する</span>
-                    </Button>
-                  </div>
-                )
-              ) : (
-                <div className="p-3.5 rounded-xl border border-dashed bg-muted/20 flex items-center justify-between">
-                  <p className="text-xs text-muted-foreground">
-                    認証を行うにはアカウント登録またはログインが必要です
-                  </p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => router.push('/login')}
-                    className="h-7 text-xs font-semibold"
-                  >
-                    ログインして認証
-                  </Button>
-                </div>
-              )}
-            </div>
 
             {/* ★ 参加者情報（本名・所属と、実験マッチング用の属性） */}
             <div className="rounded-2xl border bg-card p-5 space-y-4">
@@ -985,7 +990,7 @@ export default function ProfilePage() {
                     <span>基本属性（実験マッチング用）</span>
                   </h4>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    登録しておくと、参加条件（利き手・視力・身長など）に合う実験かを自動で判定します。
+                    登録しておくと、参加条件（利き手・視力・性別）に合う実験かを自動で判定します。
                   </p>
                 </div>
 

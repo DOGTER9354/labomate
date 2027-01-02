@@ -19,7 +19,6 @@ interface TopNavProps {
   filter?: FilterId
   onFilterChange?: (f: FilterId) => void
   onOpenCreateModal?: () => void
-  userName?: string
 }
 
 export function TopNav({
